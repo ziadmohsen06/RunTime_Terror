@@ -1,0 +1,222 @@
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+
+// Tests for the Wear Log page (frontend/wear-log.html, wear-log-logic.js, wear-log.js, wear-log.css).
+// wear-log-logic.js holds the page's pure rules (request body, history filter, labels, error
+// messages), so it runs here in a plain sandbox. wear-log.js only wires those rules to the DOM and API.
+// Story IDs (US-W1 ...) are listed in docs/traceability-wearlog.md.
+const frontendDir = path.resolve(__dirname, '../../../../frontend');
+const read = (name: string) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
+
+function loadLogic() {
+  const sandbox: Record<string, any> = {};
+  sandbox.window = sandbox;
+  vm.runInNewContext(read('wear-log-logic.js'), sandbox);
+  return sandbox.WearLogLogic;
+}
+
+// Objects made inside the sandbox have a different prototype, so compare plain copies.
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+describe('wear-log.html', () => {
+  const html = read('wear-log.html');
+
+  // US-W11: the page uses the shared shell, so it has the sidebar, theme toggle and login check.
+  it('loads the shared theme, auth client and shell, in that order, in the head', () => {
+    const head = html.slice(0, html.indexOf('<body'));
+    const theme = head.indexOf('href="theme.css"');
+    const auth = head.indexOf('<script src="auth.js"></script>');
+    const shell = head.indexOf('<script src="shell.js"></script>');
+    expect(theme).toBeGreaterThan(-1);
+    expect(auth).toBeGreaterThan(theme);
+    expect(shell).toBeGreaterThan(auth);
+  });
+
+  it('has the main area the shell wraps with the sidebar', () => {
+    expect(html).toContain('<main class="main">');
+  });
+
+  // US-W1, US-W2, US-W3: one form to log items or a saved outfit, with an optional date.
+  it('has the log form: mode chips, date, item picker, outfit picker and a log button', () => {
+    for (const id of ['logForm', 'modeChips', 'wornOn', 'itemPicker', 'outfitChoice', 'logButton']) {
+      expect(html).toContain(`id="${id}"`);
+    }
+  });
+
+  // US-W4, US-W5, US-W6, US-W7: stats and history each have their own section.
+  it('has a section for each stat and for the history', () => {
+    for (const id of ['mostWorn', 'leastWorn', 'notWorn', 'weekly', 'historyChips', 'history']) {
+      expect(html).toContain(`id="${id}"`);
+    }
+  });
+
+  it('loads the page logic before the page script', () => {
+    expect(html.indexOf('wear-log-logic.js')).toBeGreaterThan(-1);
+    expect(html.indexOf('wear-log-logic.js')).toBeLessThan(html.indexOf('wear-log.js"'));
+  });
+});
+
+describe('design tokens', () => {
+  // The design spec: never hardcode a color, always use a var(--token).
+  const HEX_COLOR = /#[0-9a-fA-F]{3,8}\b/;
+  it.each(['wear-log.html', 'wear-log.js', 'wear-log-logic.js', 'wear-log.css'])('%s has no hardcoded hex color', (file) => {
+    expect(read(file)).not.toMatch(HEX_COLOR);
+  });
+
+  it('wear-log.css only animates transform, opacity and colors', () => {
+    expect(read('wear-log.css')).not.toMatch(/transition:[^;]*\b(width|height|top|left|margin|padding)\b/);
+  });
+
+  // Counts sit in rows, so the spec asks for tabular numbers.
+  it('wear-log.css shows counts with tabular numbers', () => {
+    expect(read('wear-log.css')).toMatch(/tabular-nums/);
+  });
+
+  // US-W2: in "Saved outfit" mode the item picker is hidden; its display: grid must not undo that.
+  it('wear-log.css keeps the hidden item picker hidden', () => {
+    expect(read('wear-log.css')).toMatch(/\.wear-pick-grid\[hidden\]\s*\{\s*display:\s*none/);
+  });
+
+  // Item names come from users, so the page never injects HTML.
+  it('wear-log.js never uses innerHTML', () => {
+    expect(read('wear-log.js')).not.toMatch(/innerHTML/);
+  });
+});
+
+describe('WearLogLogic.buildLogRequest', () => {
+  const logic = loadLogic();
+
+  // US-W1: logging items sends their ids.
+  it('sends the picked item ids when logging items', () => {
+    expect(plain(logic.buildLogRequest({ mode: 'items', itemIds: [3, 1], outfitId: '', wornOn: '' }))).toEqual({
+      itemIds: [3, 1],
+    });
+  });
+
+  // US-W2: logging a saved outfit sends only the outfit id, never items too.
+  it('sends only the outfit id when logging a saved outfit', () => {
+    expect(plain(logic.buildLogRequest({ mode: 'outfit', itemIds: [3], outfitId: '7', wornOn: '' }))).toEqual({
+      outfitId: 7,
+    });
+  });
+
+  // US-W3: the date is optional; the server uses today when it is left out.
+  it('adds the date only when one was chosen', () => {
+    expect(plain(logic.buildLogRequest({ mode: 'items', itemIds: [1], outfitId: '', wornOn: '2026-11-20' }))).toEqual({
+      itemIds: [1],
+      wornOn: '2026-11-20',
+    });
+  });
+
+  it('can be sent only when something is picked', () => {
+    expect(logic.canSubmit({ mode: 'items', itemIds: [], outfitId: '' })).toBe(false);
+    expect(logic.canSubmit({ mode: 'items', itemIds: [2], outfitId: '' })).toBe(true);
+    expect(logic.canSubmit({ mode: 'outfit', itemIds: [2], outfitId: '' })).toBe(false);
+    expect(logic.canSubmit({ mode: 'outfit', itemIds: [], outfitId: '4' })).toBe(true);
+  });
+
+  it('names the button after what will be logged', () => {
+    expect(logic.submitLabel({ mode: 'items', itemIds: [], outfitId: '' })).toBe('Log what I wore');
+    expect(logic.submitLabel({ mode: 'items', itemIds: [1], outfitId: '' })).toBe('Log 1 item');
+    expect(logic.submitLabel({ mode: 'items', itemIds: [1, 2], outfitId: '' })).toBe('Log 2 items');
+    expect(logic.submitLabel({ mode: 'outfit', itemIds: [], outfitId: '4' })).toBe('Log this outfit');
+  });
+});
+
+describe('WearLogLogic history', () => {
+  const logic = loadLogic();
+  const week = { weekStart: '2026-11-23', weekEnd: '2026-11-29' };
+  const logs = [
+    { id: 3, itemIds: [1, 2], wornOn: '2026-11-27' },
+    { id: 2, itemIds: [1], wornOn: '2026-11-23' },
+    { id: 1, itemIds: [2], wornOn: '2026-11-22' },
+  ];
+
+  // US-W7: the history can be filtered with pill chips.
+  it('offers All, This week and Earlier filters', () => {
+    expect(Array.from(logic.HISTORY_FILTERS, (f: any) => f.key)).toEqual(['all', 'week', 'earlier']);
+  });
+
+  it.each([
+    ['all', [3, 2, 1]],
+    ['week', [3, 2]],
+    ['earlier', [1]],
+  ])('the %s filter keeps logs %j', (filter, ids) => {
+    expect(logic.filterHistory(logs, filter, week).map((log: any) => log.id)).toEqual(ids);
+  });
+
+  it('does not change the list it is given', () => {
+    const copy = logs.map((log) => ({ ...log }));
+    logic.filterHistory(logs, 'week', week);
+    expect(logs).toEqual(copy);
+  });
+
+  it('turns a log into its date and item names', () => {
+    const names = new Map([[1, 'Shirt'], [2, 'Jeans']]);
+    expect(plain(logic.describeLog(logs[0], names))).toEqual({ wornOn: '2026-11-27', names: ['Shirt', 'Jeans'] });
+  });
+
+  it('still shows a log whose item was deleted', () => {
+    expect(plain(logic.describeLog({ id: 9, itemIds: [5], wornOn: '2026-11-01' }, new Map()))).toEqual({
+      wornOn: '2026-11-01',
+      names: ['Removed item'],
+    });
+  });
+});
+
+describe('WearLogLogic labels', () => {
+  const logic = loadLogic();
+
+  // US-W4: counts read naturally.
+  it('says "time" for one wear and "times" otherwise', () => {
+    expect(logic.timesLabel(0)).toBe('0 times');
+    expect(logic.timesLabel(1)).toBe('1 time');
+    expect(logic.timesLabel(5)).toBe('5 times');
+  });
+
+  // US-W5: an item never worn says so; otherwise the last date is shown.
+  it('explains why an item is in the not-worn list', () => {
+    expect(logic.lastWornLabel(null)).toBe('Never worn');
+    expect(logic.lastWornLabel('2026-07-01')).toBe('Last worn 2026-07-01');
+  });
+});
+
+describe('WearLogLogic.describeError', () => {
+  const logic = loadLogic();
+
+  // US-W9: clear messages for 400, 401, 403, 404 and network or server failures.
+  it('400 keeps the server sentence (invalid or future date)', () => {
+    expect(logic.describeError(400, 'Date must be a real date written as YYYY-MM-DD', 'log')).toBe(
+      'Date must be a real date written as YYYY-MM-DD.'
+    );
+    expect(logic.describeError(400, 'You cannot log a wear in the future', 'log')).toBe(
+      'You cannot log a wear in the future.'
+    );
+  });
+
+  it('400 without a server sentence asks to check the date and the selection', () => {
+    expect(logic.describeError(400, '', 'log')).toMatch(/check the date/i);
+  });
+
+  it('401 says the session expired', () => {
+    expect(logic.describeError(401, '', 'log')).toMatch(/session has expired/i);
+  });
+
+  // US-W10: someone else's clothes cannot be logged.
+  it('403 says only your own clothes can be logged', () => {
+    expect(logic.describeError(403, 'You cannot log another user’s item', 'log')).toMatch(/your own clothes/i);
+  });
+
+  it('404 says the item or outfit no longer exists and the page was refreshed', () => {
+    expect(logic.describeError(404, 'Item 9 not found', 'log')).toMatch(/no longer exists.*refreshed/i);
+  });
+
+  it('a server error mentions the status code', () => {
+    expect(logic.describeError(500, '', 'load')).toMatch(/500/);
+  });
+
+  it('no status at all means the server could not be reached', () => {
+    expect(logic.describeError(0, '', 'load')).toMatch(/could not reach the server/i);
+  });
+});
