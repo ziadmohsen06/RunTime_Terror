@@ -8,17 +8,26 @@
 
   const el = {
     form: byId('itemForm'),
-    formHeading: byId('formHeading'),
     formMessage: byId('formMessage'),
     addButton: byId('addButton'),
-    cancelEdit: byId('cancelEditButton'),
-    lockHint: byId('lockHint'),
     name: byId('name'),
     category: byId('category'),
     color: byId('color'),
     season: byId('season'),
     fabric: byId('fabric'),
     photoUrl: byId('photoUrl'),
+    editDialog: byId('editDialog'),
+    editForm: byId('editForm'),
+    editName: byId('editName'),
+    editCategory: byId('editCategory'),
+    editColor: byId('editColor'),
+    editSeason: byId('editSeason'),
+    editFabric: byId('editFabric'),
+    editPhotoUrl: byId('editPhotoUrl'),
+    editMessage: byId('editMessage'),
+    editLockHint: byId('editLockHint'),
+    editSave: byId('editSaveButton'),
+    editCancel: byId('cancelEditButton'),
     list: byId('itemsList'),
     count: byId('itemCount'),
     statusFilters: byId('statusFilters'),
@@ -220,8 +229,8 @@
   el.filterColor = byId('filterColor');
   el.filterSeason = byId('filterSeason');
 
-  // ---------- Add and edit form ----------
-  function setCategoryOptions(current) {
+  // ---------- Add form ----------
+  function setCategoryOptions(select, current) {
     const options = [h('option', null, 'Choose category')];
     options[0].value = '';
     for (const category of L.categoryOptions(current)) {
@@ -229,104 +238,110 @@
       option.value = category;
       options.push(option);
     }
-    el.category.replaceChildren(...options);
+    select.replaceChildren(...options);
   }
 
-  function formValues() {
-    return {
-      name: el.name.value,
+  async function submitAdd(event) {
+    event.preventDefault();
+    if (state.busy) return;
+    const item = {
+      name: el.name.value.trim(),
       category: el.category.value,
-      color: el.color.value,
+      color: el.color.value.trim(),
       season: el.season.value,
-      fabric: el.fabric.value,
-      photoUrl: el.photoUrl.value,
+      fabric: el.fabric.value.trim(),
+    };
+    if (el.photoUrl.value.trim()) item.photoUrl = el.photoUrl.value.trim();
+
+    el.addButton.disabled = true;
+    showMessage('Adding your item...');
+    try {
+      await request('POST', '/items', item);
+      el.form.reset();
+      showMessage('Item added successfully!', 'success');
+      Shell.toast('Item added successfully!', 'success');
+      state.status = '';
+      updateActiveChip();
+      await loadItems();
+    } catch (error) {
+      showMessage(sentence(error), 'error');
+      Shell.toast(sentence(error), 'error');
+    } finally {
+      el.addButton.disabled = false;
+    }
+  }
+
+  // ---------- Edit pop-up (a modal dialog) ----------
+  function editValues() {
+    return {
+      name: el.editName.value,
+      category: el.editCategory.value,
+      color: el.editColor.value,
+      season: el.editSeason.value,
+      fabric: el.editFabric.value,
+      photoUrl: el.editPhotoUrl.value,
     };
   }
 
-  function leaveEdit() {
+  function showEditMessage(message, type) {
+    el.editMessage.textContent = message;
+    el.editMessage.className = type ? 'notice notice-' + type : '';
+  }
+
+  function closeEdit() {
     state.editing = null;
-    el.form.reset();
-    setCategoryOptions('');
-    el.color.disabled = false;
-    el.fabric.disabled = false;
-    el.lockHint.hidden = true;
-    el.cancelEdit.hidden = true;
-    el.formHeading.textContent = 'Add a clothing item';
-    el.addButton.textContent = 'Add Item';
-    showMessage('');
+    if (el.editDialog.open) el.editDialog.close();
   }
 
   function startEdit(item) {
     if (state.selectMode) setSelectMode(false);
     state.editing = item;
-    setCategoryOptions(item.category);
-    el.name.value = item.name;
-    el.category.value = L.categoryOptions(item.category).find((c) => c.toLowerCase() === item.category.toLowerCase());
-    el.color.value = item.color;
-    el.season.value = item.season;
-    el.fabric.value = item.fabric;
-    el.photoUrl.value = item.photoUrl || '';
+    setCategoryOptions(el.editCategory, item.category);
+    el.editName.value = item.name;
+    el.editCategory.value = L.categoryOptions(item.category).find((c) => c.toLowerCase() === item.category.toLowerCase());
+    el.editColor.value = item.color;
+    el.editSeason.value = item.season;
+    el.editFabric.value = item.fabric;
+    el.editPhotoUrl.value = item.photoUrl || '';
     const locked = L.colorFabricLocked(item.status);
-    el.color.disabled = locked;
-    el.fabric.disabled = locked;
-    el.lockHint.hidden = !locked;
-    el.cancelEdit.hidden = false;
-    el.formHeading.textContent = 'Edit item';
-    el.addButton.textContent = 'Save changes';
-    showMessage('');
-    el.form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    el.name.focus();
+    el.editColor.disabled = locked;
+    el.editFabric.disabled = locked;
+    el.editLockHint.hidden = !locked;
+    el.editSave.disabled = false;
+    showEditMessage('');
+    el.editDialog.showModal();
+    el.editName.focus();
   }
 
-  async function submitForm(event) {
+  async function submitEdit(event) {
     event.preventDefault();
-    if (state.busy) return;
     const editing = state.editing;
+    if (!editing || el.editSave.disabled) return;
 
-    let patch = null;
-    if (editing) {
-      patch = L.buildPatch(editing, formValues());
-      if (Object.keys(patch).length === 0) {
-        Shell.toast('Nothing was changed.', 'success');
-        leaveEdit();
-        return;
-      }
+    const patch = L.buildPatch(editing, editValues());
+    if (Object.keys(patch).length === 0) {
+      closeEdit();
+      Shell.toast('Nothing was changed.', 'success');
+      return;
     }
 
-    el.addButton.disabled = true;
-    showMessage(editing ? 'Saving your changes...' : 'Adding your item...');
+    el.editSave.disabled = true;
+    showEditMessage('Saving your changes...');
     try {
-      if (editing) {
-        await request('PATCH', '/items/' + editing.id, patch);
-        leaveEdit();
-        Shell.toast('Item updated.', 'success');
-      } else {
-        const values = formValues();
-        const item = {
-          name: values.name.trim(),
-          category: values.category,
-          color: values.color.trim(),
-          season: values.season,
-          fabric: values.fabric.trim(),
-        };
-        if (values.photoUrl.trim()) item.photoUrl = values.photoUrl.trim();
-        await request('POST', '/items', item);
-        el.form.reset();
-        showMessage('Item added successfully!', 'success');
-        Shell.toast('Item added successfully!', 'success');
-        state.status = '';
-        updateActiveChip();
-      }
+      await request('PATCH', '/items/' + editing.id, patch);
+      closeEdit();
+      Shell.toast('Item updated.', 'success');
       await loadItems();
     } catch (error) {
-      showMessage(sentence(error), 'error');
-      Shell.toast(sentence(error), 'error');
-      if (editing && error.status === 404) {
-        leaveEdit();
+      // The pop-up stays open so the person can fix the problem, except when the item is gone.
+      showEditMessage(sentence(error), 'error');
+      if (error.status === 404) {
+        closeEdit();
+        Shell.toast(sentence(error), 'error');
         await loadItems();
       }
     } finally {
-      el.addButton.disabled = false;
+      el.editSave.disabled = false;
     }
   }
 
@@ -357,7 +372,6 @@
     hideConfirm();
     el.selectMode.textContent = on ? 'Done' : 'Edit';
     el.selectMode.setAttribute('aria-pressed', String(on));
-    if (on && state.editing) leaveEdit();
     renderItems();
     renderBulkBar();
   }
@@ -400,8 +414,14 @@
     }
   }
 
-  el.form.addEventListener('submit', submitForm);
-  el.cancelEdit.addEventListener('click', leaveEdit);
+  el.form.addEventListener('submit', submitAdd);
+  el.editForm.addEventListener('submit', submitEdit);
+  el.editCancel.addEventListener('click', closeEdit);
+  el.editDialog.addEventListener('close', () => (state.editing = null));
+  // A click on the dimmed area around the pop-up closes it, like Escape does.
+  el.editDialog.addEventListener('click', (event) => {
+    if (event.target === el.editDialog) closeEdit();
+  });
   el.selectMode.addEventListener('click', () => setSelectMode(!state.selectMode));
   el.selectAll.addEventListener('click', () => {
     const all = visibleItems().map((i) => i.id);

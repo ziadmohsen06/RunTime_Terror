@@ -82,3 +82,21 @@
 .item-card.is-selected .select-mark { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 input:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* The edit pop-up (a modal <dialog>): centered, with a dimmed page behind it. */
+.edit-dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 22px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  overflow-y: auto;
+}
+.edit-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.edit-dialog h2 { margin: 0 0 14px; }
+.edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.edit-dialog .notice { margin: 0 0 14px; }
+.edit-dialog p:empty { display: none; }

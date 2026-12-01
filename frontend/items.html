@@ -68,11 +68,8 @@
           </div>
         </div>
 
-        <p id="lockHint" class="muted" hidden>Color and fabric are locked while the item is in the laundry or the ironing queue.</p>
-
         <div class="form-actions">
           <button type="submit" class="btn" id="addButton">Add Item</button>
-          <button type="button" class="btn btn-secondary" id="cancelEditButton" hidden>Cancel</button>
         </div>
       </form>
 
@@ -153,5 +150,64 @@
       <div id="itemsList" class="card-grid"></div>
     </section>
   </main>
+
+  <dialog id="editDialog" class="edit-dialog" aria-labelledby="editHeading">
+    <form id="editForm">
+      <h2 id="editHeading">Edit item</h2>
+
+      <div class="edit-fields">
+        <div>
+          <label for="editName">Item name *</label>
+          <input id="editName" name="name" required>
+        </div>
+
+        <div>
+          <label for="editCategory">Category *</label>
+          <select id="editCategory" name="category" required>
+            <option value="">Choose category</option>
+            <option value="Tops">Tops</option>
+            <option value="Bottoms">Bottoms</option>
+            <option value="Jackets">Jackets</option>
+            <option value="Shoes">Shoes</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="editColor">Color *</label>
+          <input id="editColor" name="color" required>
+        </div>
+
+        <div>
+          <label for="editSeason">Season *</label>
+          <select id="editSeason" name="season" required>
+            <option value="">Choose season</option>
+            <option value="Spring">Spring</option>
+            <option value="Summer">Summer</option>
+            <option value="Autumn">Autumn</option>
+            <option value="Winter">Winter</option>
+            <option value="All Season">All Season</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="editFabric">Fabric *</label>
+          <input id="editFabric" name="fabric" required>
+        </div>
+
+        <div>
+          <label for="editPhotoUrl">Photo URL (optional)</label>
+          <input id="editPhotoUrl" name="photoUrl" type="url" placeholder="https://...">
+        </div>
+      </div>
+
+      <p id="editLockHint" class="muted" hidden>Color and fabric are locked while the item is in the laundry or the ironing queue.</p>
+      <p id="editMessage" role="alert" aria-live="polite"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="btn" id="editSaveButton">Save changes</button>
+        <button type="button" class="btn btn-secondary" id="cancelEditButton">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
