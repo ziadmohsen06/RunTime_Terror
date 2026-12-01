@@ -1,0 +1,235 @@
+import fs from 'fs';
+import path from 'path';
+import vm from 'vm';
+
+// Tests for the Ironing page (frontend/ironing.html, ironing-logic.js, ironing.js, ironing.css).
+// ironing-logic.js holds the page's pure rules (how a task is shown, labels, error messages), so it
+// runs here in a plain sandbox. ironing.js only wires those rules to the DOM and the API.
+// Story IDs (US-C1 ...) are listed in docs/traceability-ironing-accounts.md.
+const frontendDir = path.resolve(__dirname, '../../../../frontend');
+const read = (name: string) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
+
+function loadLogic() {
+  const sandbox: Record<string, any> = {};
+  sandbox.window = sandbox;
+  vm.runInNewContext(read('ironing-logic.js'), sandbox);
+  return sandbox.IroningLogic;
+}
+
+// Objects made inside the sandbox have a different prototype, so compare plain copies.
+const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
+
+describe('ironing.html', () => {
+  let html = '';
+  beforeAll(() => {
+    html = read('ironing.html');
+  });
+
+  // US-C7: the page uses the shared shell, so it has the sidebar, theme toggle and login check.
+  it('loads the shared theme, auth client and shell, in that order, in the head', () => {
+    const head = html.slice(0, html.indexOf('<body'));
+    const theme = head.indexOf('href="theme.css"');
+    const auth = head.indexOf('<script src="auth.js"></script>');
+    const shell = head.indexOf('<script src="shell.js"></script>');
+    expect(theme).toBeGreaterThan(-1);
+    expect(auth).toBeGreaterThan(theme);
+    expect(shell).toBeGreaterThan(auth);
+  });
+
+  it('has the main area the shell wraps with the sidebar', () => {
+    expect(html).toContain('<main class="main">');
+  });
+
+  // US-C1, US-C2, US-C3: one list of waiting items, a count, and a place for messages.
+  it('has the queue, the count, the empty and loading state, the message area and a refresh button', () => {
+    for (const id of ['queue', 'queueCount', 'queueState', 'notice', 'refreshButton']) {
+      expect(html).toContain(`id="${id}"`);
+    }
+  });
+
+  it('loads the page logic before the page script', () => {
+    expect(html.indexOf('ironing-logic.js')).toBeGreaterThan(-1);
+    expect(html.indexOf('ironing-logic.js')).toBeLessThan(html.indexOf('ironing.js"'));
+  });
+});
+
+describe('design tokens', () => {
+  // The design spec: never hardcode a color, always use a var(--token).
+  const HEX_COLOR = /#[0-9a-fA-F]{3,8}\b/;
+  it.each(['ironing.html', 'ironing.js', 'ironing-logic.js', 'ironing.css'])('%s has no hardcoded hex color', (file) => {
+    expect(read(file)).not.toMatch(HEX_COLOR);
+  });
+
+  it('ironing.css only animates transform, opacity and colors', () => {
+    expect(read('ironing.css')).not.toMatch(/transition:[^;]*\b(width|height|top|left|margin|padding)\b/);
+  });
+
+  // The temperature sits in a row of cards, so the spec asks for tabular numbers.
+  it('ironing.css shows temperatures with tabular numbers', () => {
+    expect(read('ironing.css')).toMatch(/tabular-nums/);
+  });
+
+  // The empty state and the notice use [hidden]; a display rule must not undo it.
+  it('ironing.css keeps hidden elements hidden', () => {
+    expect(read('ironing.css')).toMatch(/\[hidden\]\s*\{\s*display:\s*none/);
+  });
+});
+
+describe('ironing.js', () => {
+  let js = '';
+  beforeAll(() => {
+    js = read('ironing.js');
+  });
+
+  // Item names come from users, so the page never injects HTML.
+  it('never uses innerHTML', () => {
+    expect(js).not.toMatch(/innerHTML/);
+  });
+
+  // US-C6, US-C5: every call carries the token, and a 401 sends the person to log in.
+  it('calls the API through authFetch, never plain fetch', () => {
+    expect(js).toContain('authFetch(');
+    expect(js).not.toMatch(/(?<![\w.])fetch\(/);
+  });
+
+  // US-C1, US-C3: the two endpoints of the ironing API.
+  it('reads the queue from /ironing and marks an item through /ironing/items/:id/ironed', () => {
+    expect(js).toContain("'/ironing'");
+    expect(js).toMatch(/\/ironing\/items\/\$\{[^}]+\}\/ironed/);
+  });
+
+  // US-C7: the "Ironing" colors come from the shared status helper, not from this page.
+  it('shows the item status with the shared status chip', () => {
+    expect(js).toContain('Shell.statusChip');
+  });
+});
+
+describe('IroningLogic.describeTask', () => {
+  let logic: any;
+  beforeAll(() => {
+    logic = loadLogic();
+  });
+
+  const linen = {
+    item: { id: 3, name: 'Linen Shirt', category: 'top', color: 'white', fabric: 'linen', status: 'ironing' },
+    temperature: 230,
+    notes: ['Use steam'],
+  };
+
+  // US-C1: each waiting item shows its name, what it is, and the temperature to iron it at.
+  it('turns a queue task into what the card shows', () => {
+    expect(plain(logic.describeTask(linen))).toEqual({
+      id: 3,
+      name: 'Linen Shirt',
+      details: 'top, white, linen',
+      temperature: '230 °C',
+      heat: 'High heat',
+      notes: ['Use steam'],
+    });
+  });
+
+  // US-C2: the care notes of the fabric are shown as they come from the Decorator chain.
+  it('keeps the care notes in their order', () => {
+    const silk = { ...linen, temperature: 110, notes: ['Use steam', 'Use the low heat setting'] };
+    expect(plain(logic.describeTask(silk)).notes).toEqual(['Use steam', 'Use the low heat setting']);
+  });
+
+  it('says so when a fabric has no special care notes', () => {
+    expect(plain(logic.describeTask({ ...linen, notes: [] })).notes).toEqual(['No special care needed']);
+  });
+
+  it('does not change the task it is given', () => {
+    const copy = JSON.parse(JSON.stringify(linen));
+    logic.describeTask(linen);
+    expect(linen).toEqual(copy);
+  });
+});
+
+describe('IroningLogic labels', () => {
+  let logic: any;
+  beforeAll(() => {
+    logic = loadLogic();
+  });
+
+  // US-C1: a number alone is hard to judge, so each temperature also has a heat level.
+  it.each([
+    [90, 'Low heat'],
+    [110, 'Low heat'],
+    [150, 'Medium heat'],
+    [200, 'High heat'],
+    [230, 'High heat'],
+  ])('%i °C is %s', (temperature, level) => {
+    expect(logic.heatLevel(temperature)).toBe(level);
+  });
+
+  it('writes a temperature with the unit', () => {
+    expect(logic.temperatureLabel(150)).toBe('150 °C');
+  });
+
+  it('counts the waiting items', () => {
+    expect(logic.queueSummary(0)).toBe('Nothing is waiting to be ironed.');
+    expect(logic.queueSummary(1)).toBe('1 item waiting');
+    expect(logic.queueSummary(4)).toBe('4 items waiting');
+  });
+
+  // US-C3: the person is told the item is back in the closet.
+  it('confirms that an item is ironed and back in the closet', () => {
+    expect(logic.ironedMessage('Linen Shirt')).toBe('Linen Shirt is ironed and back in your closet.');
+  });
+
+  it('explains the empty queue', () => {
+    expect(logic.EMPTY_MESSAGE).toMatch(/nothing to iron right now/i);
+  });
+});
+
+describe('IroningLogic.describeError', () => {
+  let logic: any;
+  beforeAll(() => {
+    logic = loadLogic();
+  });
+
+  // US-C5: clear messages for 400, 401, 403, 404, 409 and network or server failures.
+  it('400 keeps the server sentence', () => {
+    expect(logic.describeError(400, 'itemId must be a positive integer', 'mark')).toBe(
+      'itemId must be a positive integer.'
+    );
+  });
+
+  it('400 without a server sentence asks to refresh and try again', () => {
+    expect(logic.describeError(400, '', 'mark')).toMatch(/refresh/i);
+  });
+
+  it('401 says the session expired', () => {
+    expect(logic.describeError(401, '', 'load')).toMatch(/session has expired/i);
+  });
+
+  // US-C6: someone else's clothes cannot be ironed.
+  it('403 says only your own clothes can be ironed', () => {
+    expect(logic.describeError(403, 'Item 5 belongs to another user', 'mark')).toMatch(/your own clothes/i);
+  });
+
+  it('404 says the item no longer exists and the list was refreshed', () => {
+    expect(logic.describeError(404, 'Item 9 not found', 'mark')).toMatch(/no longer exists.*refreshed/i);
+  });
+
+  it('409 says the item is not waiting to be ironed any more and the list was refreshed', () => {
+    expect(logic.describeError(409, 'Item 9 is not waiting to be ironed', 'mark')).toMatch(
+      /not waiting to be ironed any more.*refreshed/i
+    );
+  });
+
+  it('a server error mentions the status code', () => {
+    expect(logic.describeError(500, '', 'load')).toMatch(/error 500/i);
+  });
+
+  it('no status at all means the server could not be reached', () => {
+    expect(logic.describeError(0, '', 'load')).toMatch(/could not reach the server/i);
+  });
+
+  // 404 and 409 mean the list on screen is out of date, so the page reloads it.
+  it('reloads the list after 404 and 409 only', () => {
+    expect(logic.refreshAfter(404)).toBe(true);
+    expect(logic.refreshAfter(409)).toBe(true);
+    for (const status of [0, 400, 401, 403, 500]) expect(logic.refreshAfter(status)).toBe(false);
+  });
+});

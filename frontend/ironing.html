@@ -4,94 +4,40 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ironing</title>
-  <link rel="stylesheet" href="outfits.css">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="ironing.css">
   <script src="auth.js"></script>
+  <script src="shell.js"></script>
 </head>
 
 <body>
-  <h1>Ironing</h1>
-  <nav>
-    <a href="index.html">My Closet</a>
-    <a href="outfit-builder.html">Build an Outfit</a>
-    <a href="outfit-suggestions.html">Outfit Suggestions</a>
-    <a href="wear-log.html">Wear Log</a>
-    <a href="ironing.html" aria-current="page">Ironing</a>
-  </nav>
+  <noscript>
+    <nav class="noscript-nav">
+      <a href="items.html">Closet</a>
+      <a href="outfit-builder.html">Outfits</a>
+      <a href="laundry.html">Laundry</a>
+      <a href="ironing.html">Ironing</a>
+      <a href="wear-log.html">Wear log</a>
+      <a href="recurring.html">Recurring tasks</a>
+    </nav>
+  </noscript>
 
-  <section>
-    <h2>Waiting to be ironed</h2>
-    <p class="muted">Washed clothes that need ironing show up here, with the iron temperature for their fabric.</p>
+  <main class="main">
+    <h1>Ironing</h1>
+    <p class="muted">Washed clothes that need ironing wait here, with the iron temperature and care notes for their fabric. Mark an item as ironed and it goes back to your closet as clean.</p>
 
-    <div id="queue"></div>
-    <p id="message" role="status"></p>
-  </section>
+    <div class="queue-bar">
+      <h2 id="queueHeading">Waiting to be ironed <span class="count-badge" id="queueCount">0</span></h2>
+      <button type="button" class="btn btn-secondary" id="refreshButton">Refresh</button>
+    </div>
 
-  <script>
-    const queue = document.getElementById('queue');
-    const message = document.getElementById('message');
+    <div class="notice notice-error" id="notice" role="alert" hidden></div>
 
-    function showMessage(text, isError = false) {
-      message.textContent = text;
-      message.className = isError ? 'error' : '';
-    }
+    <div class="card-grid queue-grid" id="queue" aria-labelledby="queueHeading" aria-live="polite"></div>
+    <div class="state" id="queueState" role="status"></div>
+  </main>
 
-    function textElement(tag, text, className) {
-      const element = document.createElement(tag);
-      element.textContent = text;
-      if (className) element.className = className;
-      return element;
-    }
-
-    async function readJson(response) {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error?.message || 'Something went wrong');
-      return body;
-    }
-
-    function taskCard(task) {
-      const card = document.createElement('div');
-      card.className = 'card';
-
-      const head = document.createElement('div');
-      head.className = 'card-head';
-      head.append(textElement('strong', task.item.name), textElement('span', `${task.temperature} °C`, 'score'));
-
-      const details = textElement('p', `${task.item.category}, ${task.item.color}, ${task.item.fabric}`, 'muted');
-
-      const notes = document.createElement('div');
-      notes.className = 'breakdown';
-      notes.append(...task.notes.map((note) => textElement('span', note)));
-
-      const button = textElement('button', 'Mark as ironed');
-      button.type = 'button';
-      button.addEventListener('click', () => markIroned(task, button));
-
-      card.append(head, details, notes, button);
-      return card;
-    }
-
-    async function loadQueue() {
-      const tasks = await readJson(await authFetch('/ironing'));
-      queue.replaceChildren(...tasks.map(taskCard));
-      if (tasks.length === 0) {
-        queue.append(textElement('p', 'Nothing to iron right now. Clothes that need ironing appear here after a wash.', 'muted'));
-      }
-    }
-
-    async function markIroned(task, button) {
-      button.disabled = true;
-      showMessage('');
-      try {
-        await readJson(await authFetch(`/ironing/items/${task.item.id}/ironed`, { method: 'POST' }));
-        showMessage(`${task.item.name} is ironed and back in your closet.`);
-        await loadQueue();
-      } catch (error) {
-        showMessage(error.message, true);
-        button.disabled = false;
-      }
-    }
-
-    loadQueue().catch((error) => showMessage(error.message, true));
-  </script>
+  <script src="ironing-logic.js"></script>
+  <script src="ironing.js"></script>
 </body>
 </html>

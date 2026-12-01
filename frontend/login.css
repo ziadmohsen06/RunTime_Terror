@@ -1,0 +1,80 @@
+/* Login page layout. Colors, fonts, buttons, chips, cards and notices come from theme.css. */
+
+/* The signed-in box and the name field use [hidden]; no display rule below may undo it. */
+[hidden] { display: none !important; }
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 28px;
+}
+
+/* Logo on the left, theme toggle on the right (design spec). */
+.login-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--text);
+  text-decoration: none;
+}
+.brand-mark { color: var(--accent); flex: none; }
+
+.login-top .theme-toggle { width: auto; }
+
+/* One icon at a time: the moon in light mode, the sun in dark mode. */
+.theme-toggle .icon-sun { display: none; }
+html[data-theme="dark"] .theme-toggle .icon-sun { display: inline; }
+html[data-theme="dark"] .theme-toggle .icon-moon { display: none; }
+
+.login-main {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: 24px 0;
+}
+
+.login-stack {
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-card h1 { margin-bottom: 6px; }
+.login-card .chip-row { margin-top: 16px; margin-bottom: 4px; }
+
+.field { margin-top: 14px; }
+.field label { margin-bottom: 6px; }
+
+.hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+
+.field-error { margin: 6px 0 0; font-size: 13px; font-weight: 500; color: var(--status-dirty-fg); }
+input[aria-invalid="true"] { border-color: var(--status-dirty-fg); }
+
+.login-card .notice { margin: 16px 0 0; }
+.login-submit { width: 100%; margin-top: 20px; }
+
+/* "You are already logged in" box above the card. */
+.signed-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.signed-in p { margin: 0; flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.signed-in-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.signed-in a.btn { text-decoration: none; }
+
+@media (max-width: 720px) {
+  .login-page { padding: 16px; }
+}
