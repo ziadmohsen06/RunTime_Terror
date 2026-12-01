@@ -423,3 +423,6 @@ th { font-size: 13px; font-weight: 600; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* A link that looks like a button. */
+a.btn { text-decoration: none; }

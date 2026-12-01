@@ -90,11 +90,50 @@
 
   // After logging in the person goes back to the page they wanted (?next=page.html). Only a page of
   // this site is allowed, so a link to another site cannot use the login page as a redirect.
-  function nextPage(search) {
+  function requestedPage(search) {
     const next = new URLSearchParams(search || '').get('next') || '';
     const isSitePage = /^[a-z0-9-]+\.html$/i.test(next) && next.toLowerCase() !== 'login.html';
-    return isSitePage ? next : DEFAULT_PAGE;
+    return isSitePage ? next : '';
   }
 
-  window.LoginLogic = { MIN_PASSWORD_LENGTH, modeText, validate, buildRequest, describeError, nextPage };
+  function nextPage(search) {
+    return requestedPage(search) || DEFAULT_PAGE;
+  }
+
+  // The names people know the pages by (the sidebar labels).
+  const PAGE_NAMES = {
+    'items.html': 'Closet',
+    'outfit-builder.html': 'Outfits',
+    'outfit-suggestions.html': 'Outfit suggestions',
+    'laundry.html': 'Laundry',
+    'ironing.html': 'Ironing',
+    'wear-log.html': 'Wear log',
+    'recurring.html': 'Recurring tasks',
+    'index.html': 'Home',
+  };
+
+  // Shown when someone was sent here because the page they asked for needs a login.
+  function authRequiredMessage(search) {
+    const page = requestedPage(search);
+    if (!page) return '';
+    const name = PAGE_NAMES[page.toLowerCase()] || 'that page';
+    return 'Authentication required. Please log in to open ' + name + '.';
+  }
+
+  // Someone who is already logged in has no use for the login page: returns the page to open
+  // instead, or null when the login page should be shown.
+  function redirectIfLoggedIn(hasToken, search) {
+    return hasToken ? nextPage(search) : null;
+  }
+
+  window.LoginLogic = {
+    MIN_PASSWORD_LENGTH,
+    modeText,
+    validate,
+    buildRequest,
+    describeError,
+    nextPage,
+    authRequiredMessage,
+    redirectIfLoggedIn,
+  };
 })();
