@@ -47,7 +47,7 @@ describe('items.html', () => {
 
   // US-I9 / US-I10: the edit toggle for multi-select delete, and the form reused for editing.
   it('has an Edit button in the My items header and the controls for selecting and deleting', () => {
-    for (const id of ['selectModeButton', 'bulkBar', 'selectedCount', 'deleteSelectedButton', 'cancelEditButton', 'formHeading']) {
+    for (const id of ['selectModeButton', 'bulkBar', 'selectedCount', 'deleteSelectedButton', 'formHeading']) {
       expect(html).toContain(`id="${id}"`);
     }
     expect(html.indexOf('id="selectModeButton"')).toBeGreaterThan(html.indexOf('>My items<') - 200);
@@ -238,5 +238,33 @@ describe('login redirect rules', () => {
     const js = read('login.js');
     expect(js).toContain('redirectIfLoggedIn');
     expect(js).toContain('authRequiredMessage');
+  });
+});
+
+// US-I9: editing happens in a small pop-up (a modal dialog), not in the add form.
+describe('edit dialog', () => {
+  const html = read('items.html');
+  const dialog = html.match(/<dialog[\s\S]*?<\/dialog>/)?.[0] ?? '';
+
+  it('has a dialog with its own form, fields, message, Save and Cancel', () => {
+    expect(dialog).toContain('id="editDialog"');
+    for (const id of ['editForm', 'editName', 'editCategory', 'editColor', 'editSeason', 'editFabric', 'editPhotoUrl', 'editMessage', 'editLockHint', 'editSaveButton', 'cancelEditButton']) {
+      expect(dialog).toContain(`id="${id}"`);
+    }
+    expect(dialog).toMatch(/aria-labelledby="editHeading"/);
+  });
+
+  it('uses the same category and season lists as the add form', () => {
+    expect(options(dialog, 'editCategory').filter((o) => o.value)).toEqual(options(html, 'category').filter((o) => o.value));
+    expect(options(dialog, 'editSeason').filter((o) => o.value)).toEqual(options(html, 'season').filter((o) => o.value));
+  });
+
+  it('keeps the add form for adding only', () => {
+    const add = html.slice(html.indexOf('id="itemForm"'), html.indexOf('</form>'));
+    expect(add).not.toContain('cancelEditButton');
+    expect(add).not.toContain('lockHint');
+    const js = read('items.js');
+    expect(js).toContain('showModal');
+    expect(js).not.toContain("'Edit item'");
   });
 });
