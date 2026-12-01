@@ -4,4 +4,6 @@ import { NewWearLog, WearLog } from '../../domain/entities/WearLog';
 export interface IWearLogRepository {
   create(log: NewWearLog): Promise<WearLog>;
   findAll(userId: number): Promise<WearLog[]>;
+  /** Takes the item out of every log that has it. A log left with no items is deleted. */
+  removeItem(itemId: number): Promise<void>;
 }

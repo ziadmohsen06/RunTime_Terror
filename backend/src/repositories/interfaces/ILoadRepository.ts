@@ -9,4 +9,6 @@ export interface ILoadRepository {
   findActiveByItemId(itemId: number): Promise<LaundryLoad | null>;
   update(load: LaundryLoad): Promise<LaundryLoad>;
   delete(id: number): Promise<void>;
+  /** Takes the item out of every load, whatever its stage. A load left with no items is deleted. */
+  removeItem(itemId: number): Promise<void>;
 }

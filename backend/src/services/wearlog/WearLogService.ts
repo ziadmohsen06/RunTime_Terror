@@ -52,6 +52,11 @@ export class WearLogService {
     private readonly outfits?: IWearOutfitReader
   ) {}
 
+  /** Called by ItemService when an item is deleted (ItemReferenceCleaner). */
+  async removeItem(_userId: number, itemId: number): Promise<void> {
+    await this.logs.removeItem(itemId);
+  }
+
   async logWear(userId: number, input: LogWearInput): Promise<WearLog> {
     const itemIds = await this.itemIdsToLog(userId, input);
     const wornOn = this.validWornOn(input.wornOn);

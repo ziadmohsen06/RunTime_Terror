@@ -37,6 +37,12 @@ export class InMemoryLoadRepository implements ILoadRepository {
     return copy(load);
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    this.loads = this.loads
+      .map((l) => ({ ...l, itemIds: l.itemIds.filter((id) => id !== itemId) }))
+      .filter((l) => l.itemIds.length > 0);
+  }
+
   async delete(id: number): Promise<void> {
     this.loads = this.loads.filter((l) => l.id !== id);
   }

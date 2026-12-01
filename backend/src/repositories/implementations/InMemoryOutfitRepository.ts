@@ -11,6 +11,12 @@ export class InMemoryOutfitRepository implements IOutfitRepository {
     return outfit;
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    this.outfits = this.outfits
+      .map((outfit) => ({ ...outfit, itemIds: outfit.itemIds.filter((id) => id !== itemId) }))
+      .filter((outfit) => outfit.itemIds.length > 0);
+  }
+
   async findAll(userId: number): Promise<Outfit[]> {
     return this.outfits
       .filter((outfit) => outfit.userId === userId)

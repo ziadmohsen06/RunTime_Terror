@@ -29,6 +29,21 @@ export class SqliteWearLogRepository implements IWearLogRepository {
     return { id: save(), userId: newLog.userId, itemIds: [...newLog.itemIds], wornOn: newLog.wornOn };
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    const affected = this.db.prepare('SELECT DISTINCT wear_log_id FROM wear_log_items WHERE item_id = ?');
+    const removeRows = this.db.prepare('DELETE FROM wear_log_items WHERE item_id = ?');
+    const remaining = this.db.prepare('SELECT COUNT(*) AS n FROM wear_log_items WHERE wear_log_id = ?');
+    const deleteLog = this.db.prepare('DELETE FROM wear_logs WHERE id = ?');
+
+    this.db.transaction(() => {
+      const ids = (affected.all(itemId) as { wear_log_id: number }[]).map((r) => r.wear_log_id);
+      removeRows.run(itemId);
+      for (const id of ids) {
+        if ((remaining.get(id) as { n: number }).n === 0) deleteLog.run(id);
+      }
+    })();
+  }
+
   // One query with a JOIN, then the rows are grouped back into logs in a single pass.
   async findAll(userId: number): Promise<WearLog[]> {
     const rows = this.db

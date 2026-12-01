@@ -53,6 +53,33 @@ export class ItemController {
     }
   };
 
+  update = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      res.json(await this.service.updateItem(this.userId(req), this.itemId(req), body));
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  remove = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const id = this.itemId(req);
+      await this.service.deleteItem(this.userId(req), id);
+      res.json({ id });
+    } catch (err) {
+      next(err);
+    }
+  };
+
+  private itemId(req: Request): number {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new ValidationError('Item id must be a positive integer');
+    }
+    return id;
+  }
+
   // Another user's item is reported as not found, so ids cannot be probed.
   private async ownedItem(req: Request) {
     const id = Number(req.params.id);

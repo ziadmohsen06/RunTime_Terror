@@ -23,6 +23,11 @@ export class LaundryService {
     private readonly stageMachine = new LoadStageMachine()
   ) {}
 
+  /** Called by ItemService when an item is deleted (ItemReferenceCleaner): it leaves its load. */
+  async removeItem(_userId: number, itemId: number): Promise<void> {
+    await this.loads.removeItem(itemId);
+  }
+
   async markDirty(userId: number, itemId: number): Promise<Item> {
     const item = await this.ownedItem(userId, itemId);
     this.itemMachine.assertTransition(item.status, ItemStatus.DIRTY);

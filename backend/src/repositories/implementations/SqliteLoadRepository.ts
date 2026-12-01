@@ -74,6 +74,21 @@ export class SqliteLoadRepository implements ILoadRepository {
     this.db.prepare('DELETE FROM laundry_loads WHERE id = ?').run(id);
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    const affected = this.db.prepare('SELECT DISTINCT load_id FROM laundry_load_items WHERE item_id = ?');
+    const removeRows = this.db.prepare('DELETE FROM laundry_load_items WHERE item_id = ?');
+    const remaining = this.db.prepare('SELECT COUNT(*) AS n FROM laundry_load_items WHERE load_id = ?');
+    const deleteLoad = this.db.prepare('DELETE FROM laundry_loads WHERE id = ?');
+
+    this.db.transaction(() => {
+      const ids = (affected.all(itemId) as { load_id: number }[]).map((r) => r.load_id);
+      removeRows.run(itemId);
+      for (const id of ids) {
+        if ((remaining.get(id) as { n: number }).n === 0) deleteLoad.run(id);
+      }
+    })();
+  }
+
   private writeItems(loadId: number, itemIds: number[]): void {
     const insert = this.db.prepare(
       'INSERT INTO laundry_load_items (load_id, position, item_id) VALUES (?, ?, ?)'
