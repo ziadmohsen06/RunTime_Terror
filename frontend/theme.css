@@ -259,6 +259,57 @@ a { color: var(--accent); }
   gap: 16px;
 }
 
+/* ---------- Item grid (Closet "My items"): horizontal cards in a 6-unit grid ----------
+   A modifier of .card-grid, so the Outfits, Laundry, Ironing and Wear log grids stay as they are.
+   Photo cards span 3 units, text-only cards 2, so two or three of them fill a row. The only
+   space between cards is the grid gap: the card margin is removed. */
+.card-grid.item-grid {
+  grid-template-columns: repeat(6, 1fr);
+  grid-auto-flow: dense;
+  gap: 16px;
+}
+.item-grid > .card {
+  margin: 0;
+  grid-column: span 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+}
+.item-grid > .card.has-photo {
+  grid-column: span 3;
+  justify-content: space-between;
+  text-align: left;
+  gap: 16px;
+}
+/* A last photo card that would leave a one-unit hole before the text-only cards takes the full row. */
+.item-grid > .card.span-6 { grid-column: span 6; }
+.item-grid .item-body { min-width: 0; }
+.item-grid .item-photo {
+  flex: none;
+  width: 94px;
+  height: 94px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--nav-hover);
+}
+/* These cards do nothing when clicked, so they do not lift (they do while choosing items to delete). */
+.item-grid > .card:hover {
+  transform: none;
+  box-shadow: none;
+}
+.item-grid > .card.is-selectable:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+}
+@media (max-width: 640px) {
+  .card-grid.item-grid { grid-template-columns: 1fr; }
+  .item-grid > .card,
+  .item-grid > .card.has-photo,
+  .item-grid > .card.span-6 { grid-column: 1 / -1; }
+}
+
 /* ---------- Chips ---------- */
 .chip {
   display: inline-flex;

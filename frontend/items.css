@@ -14,29 +14,7 @@
 
 /* One item card. The pen sits in the top right corner. */
 .item-card { position: relative; }
-.item-card h3 { margin: 0 40px 6px 0; overflow-wrap: anywhere; }
-
-.item-photo {
-  display: block;
-  width: 100%;
-  height: 160px;
-  margin-bottom: 12px;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--nav-hover);
-}
-.photo-missing {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 160px;
-  margin-bottom: 12px;
-  border: 1.5px dashed var(--border);
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 13px;
-  text-align: center;
-}
+.item-card h3 { margin: 0 0 6px; overflow-wrap: anywhere; }
 
 .icon-button {
   position: absolute;

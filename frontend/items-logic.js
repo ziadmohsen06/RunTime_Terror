@@ -45,6 +45,23 @@
     }
   }
 
+  // Photo cards first (in their own order), then the text-only cards. Photo cards span 3 of the
+  // grid's 6 units and text-only cards 2, so two or three of them fill a row. One case would leave
+  // a one-unit hole in the middle of the grid: an odd last photo card with text-only cards after it
+  // (3 + 2 = 5 of 6). That card takes the full row instead.
+  // hasPhoto(item) says whether the item has a photo that can be shown.
+  function layoutItems(items, hasPhoto) {
+    const withPhoto = items.filter((item) => hasPhoto(item));
+    const without = items.filter((item) => !hasPhoto(item));
+    const widenLast = withPhoto.length % 2 === 1 && without.length > 0;
+    const wide = withPhoto.map((item, index) => ({
+      item,
+      photo: true,
+      span: widenLast && index === withPhoto.length - 1 ? 6 : 3,
+    }));
+    return wide.concat(without.map((item) => ({ item, photo: false, span: 2 })));
+  }
+
   function toggleSelection(selected, id) {
     return selected.includes(id) ? selected.filter((x) => x !== id) : selected.concat(id);
   }
@@ -122,6 +139,7 @@
     buildPatch,
     colorFabricLocked,
     safePhotoUrl,
+    layoutItems,
     toggleSelection,
     selectedText,
     confirmText,

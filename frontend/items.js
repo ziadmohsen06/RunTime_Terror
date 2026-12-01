@@ -118,34 +118,38 @@
   const sentence = (error) => L.describeError(error.status || 0, error.serverMessage);
 
   // ---------- Item cards ----------
+  // A photo that failed to load is remembered, so its card is drawn again as a text-only card
+  // (no empty box or placeholder) and the grid is laid out again without it.
+  const brokenPhotos = new Set();
+  const hasPhoto = (item) => L.safePhotoUrl(item.photoUrl) !== null && !brokenPhotos.has(item.id);
+
   function photoNode(item) {
-    const src = L.safePhotoUrl(item.photoUrl);
-    if (!src) return null;
     const image = h('img', 'item-photo');
     image.alt = item.name;
     image.loading = 'lazy';
     image.referrerPolicy = 'no-referrer'; // many image hosts refuse requests that carry another site as referrer
     image.addEventListener('error', () => {
-      const missing = h('div', 'photo-missing', 'The photo could not be loaded. Check that the link points straight to an image.');
-      image.replaceWith(missing);
+      brokenPhotos.add(item.id);
+      renderItems();
     });
-    image.src = src;
+    image.src = L.safePhotoUrl(item.photoUrl);
     return image;
   }
 
-  function createItemCard(item) {
-    const card = h('article', 'card item-card');
-    const photo = photoNode(item);
-    if (photo) card.appendChild(photo);
+  function createItemCard(cell) {
+    const item = cell.item;
+    const card = h('article', 'card item-card' + (cell.photo ? ' has-photo' : '') + (cell.span === 6 ? ' span-6' : ''));
 
-    const details = h('p', 'muted', item.category + ' · ' + item.color);
-    card.append(
+    const body = h('div', 'item-body');
+    body.append(
       h('h3', null, item.name),
       Shell.statusChip(item.status),
-      details,
+      h('p', 'muted', item.category + ' · ' + item.color),
       h('p', null, 'Season: ' + item.season),
       h('p', null, 'Fabric: ' + item.fabric)
     );
+    card.appendChild(body);
+    if (cell.photo) card.appendChild(photoNode(item));
 
     if (state.selectMode) {
       const picked = state.selected.includes(item.id);
@@ -196,7 +200,7 @@
       showState('No items found. Try changing your filters or adding an item.', false);
       return;
     }
-    el.list.replaceChildren(...items.map(createItemCard));
+    el.list.replaceChildren(...L.layoutItems(items, hasPhoto).map(createItemCard));
   }
 
   async function loadItems() {
