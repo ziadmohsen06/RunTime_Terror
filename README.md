@@ -38,12 +38,61 @@ npm run test:e2e
 npm run test:coverage
 ```
 
-## Frontend milestone
+## Frontend (Milestone 3)
 
-The M2 beta is backend-first. `frontend/` holds small static pages served by
-Express (`index.html` for closet items, `outfit-builder.html` and
-`outfit-suggestions.html` for outfits, `wear-log.html`, `ironing.html`). The full frontend and integration are
-reserved for Milestone 3.
+The frontend is plain HTML, CSS and JavaScript in `frontend/`. Express serves it from the same
+server as the API, so one command runs everything and open http://localhost:3000.
+
+| Page | Module | What it does |
+| --- | --- | --- |
+| `login.html` | Accounts | Log in, create an account, log out. Sends you back to the page you asked for. |
+| `items.html` | Closet items | Add items, filter by category, color, season and status. |
+| `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
+| `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
+| `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
+| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. |
+| `recurring.html` | Recurring tasks | Weekly tasks, this week's occurrences and reminders. |
+
+`index.html` only redirects to `items.html`, so old links keep working.
+
+**Design system.** Every page uses `theme.css` (calm teal, light and dark, all colors as CSS
+variables) and `shell.js` (sidebar, theme toggle, `Shell.toast` and `Shell.statusChip`). Pages
+call the API through `authFetch` in `auth.js`, which adds the token and sends an expired session
+to the login page. Each page follows the same split: the HTML, a `*-logic.js` file with the rules
+that need no browser (unit tested), and a `*.js` file that only connects the page to the API.
+
+**Error handling.** The API answers `{ "error": { "message" } }`. Pages never show that JSON: each
+status (400, 401, 403, 404, 409, 5xx and no connection) becomes a plain sentence.
+
+### Run the whole app
+
+```
+cd backend
+npm install
+cp .env.example .env     # then set JWT_SECRET to a long random value
+npm run build
+npm start                # http://localhost:3000
+```
+
+Deploying it online is described in `docs/deployment.md`.
+
+### Testing
+
+`cd backend && npm test` runs 52 suites and 779 tests (unit, contract, page logic and API end to
+end with supertest). `npm run test:coverage` reports about 97% of statements and 91% of
+branches. Each module has a table that maps every user story to its tests:
+`docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
+`-wearlog.md` and `-recurring.md`. Pages were also driven in a real browser in light and dark
+mode and at phone width.
+
+### Design patterns
+
+| Pattern | Where | Why |
+| --- | --- | --- |
+| State | Laundry (`status/*`) | Each item state decides its own next step and what happens on entry. |
+| Strategy | Outfit matching (`matching/*`) | Each rule scores an outfit on its own, so adding a rule changes no existing code. |
+| Decorator | Ironing care (`FabricCare`, `SteamDecorator`, `LowHeatDecorator`) | Care extras stack on a base instruction without editing it. |
+| Repository | All data access | Services depend on an interface; the in-memory and SQLite versions of the loads, outfits, users, wear log and recurring task repositories pass the same contract tests. |
 
 ## Auth module
 
