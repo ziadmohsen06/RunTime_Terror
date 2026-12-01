@@ -1,0 +1,77 @@
+/* Ironing page layout. Colors, fonts, buttons, cards, notices and status chips come from theme.css. */
+
+/* The empty state and the notice use [hidden]; no display rule below may undo it. */
+[hidden] { display: none !important; }
+
+.queue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 22px 0 14px;
+}
+.queue-bar h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+/* The queue is a grid of cards, one per item waiting to be ironed. */
+.queue-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+
+.iron-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 0;
+}
+.iron-card.is-leaving {
+  opacity: 0;
+  transform: scale(0.98);
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+
+.iron-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.iron-card-head h3 { margin: 0; overflow-wrap: anywhere; }
+
+.iron-details { margin: 0; color: var(--muted); font-size: 14px; }
+
+.iron-heat { display: flex; align-items: baseline; gap: 8px; }
+.iron-temp {
+  font-family: var(--font-heading);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.iron-level { color: var(--muted); font-size: 13px; font-weight: 500; }
+
+.iron-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.iron-note {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.iron-card .btn { width: 100%; margin-top: auto; }
+
+@media (max-width: 720px) {
+  .queue-grid { grid-template-columns: 1fr; }
+}
