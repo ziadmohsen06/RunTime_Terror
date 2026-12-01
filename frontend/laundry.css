@@ -59,3 +59,16 @@
   font-weight: 600;
 }
 .stage.is-current .dot { background: var(--accent); }
+
+/* Suggested loads (smart wash scheduling). */
+.suggest-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.suggest-head h2 { margin: 0; }
+.suggest-card { margin-top: 14px; }
+.suggest-title { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.suggest-title h3 { margin: 0; }
+.suggest-title .icon { width: 18px; height: 18px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.suggest-note { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--status-ironing-fg); font-size: 14px; }
+.suggest-note .icon { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.suggest-summary { margin-top: 14px; }
+.suggest-summary ul { margin: 6px 0 0; padding-left: 18px; }
+.suggest-head .btn[hidden] { display: none; }

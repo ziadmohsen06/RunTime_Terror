@@ -31,6 +31,15 @@
       <div id="cleanItems"></div>
     </section>
 
+    <section class="card static" aria-labelledby="suggestedHeading">
+      <div class="suggest-head">
+        <h2 id="suggestedHeading">Suggested loads</h2>
+        <button type="button" class="btn" id="createAllButton" hidden>Create all loads</button>
+      </div>
+      <p class="muted">Your dirty items, sorted into loads that are safe to wash together.</p>
+      <div id="suggestedLoads" aria-live="polite"></div>
+    </section>
+
     <section class="card static" aria-labelledby="dirtyHeading">
       <h2 id="dirtyHeading">2. Create a load</h2>
       <p class="muted">Select dirty items of the same color group and fabric group.</p>
@@ -45,6 +54,7 @@
   </main>
 
   <script src="laundry-logic.js"></script>
+  <script src="suggested-loads-logic.js"></script>
   <script src="laundry.js"></script>
 </body>
 </html>

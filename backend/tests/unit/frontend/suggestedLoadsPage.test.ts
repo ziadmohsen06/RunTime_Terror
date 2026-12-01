@@ -43,7 +43,7 @@ describe('laundry.html (suggested loads)', () => {
   });
 
   it('the page script never uses innerHTML and calls the API only through authFetch', () => {
-    const js = read('laundry.js') + read('suggested-loads-logic.js');
+    const js = (read('laundry.js') + read('suggested-loads-logic.js')).replace(/^\s*\/\/.*$/gm, ''); // ignore comments
     expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
     expect(js).not.toMatch(/(^|[^A-Za-z])fetch\(/);
     expect(read('laundry.js')).toContain('/laundry/suggested-loads');
