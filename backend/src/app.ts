@@ -11,6 +11,9 @@ import { SqliteLoadRepository } from './repositories/implementations/SqliteLoadR
 import { initLoadSchema } from './repositories/implementations/sqlite/loadSchema';
 import { ILoadRepository } from './repositories/interfaces/ILoadRepository';
 import { LaundryService } from './services/laundry/LaundryService';
+import { LoadSuggestionService } from './services/laundry/LoadSuggestionService';
+import { SuggestedLoadsController } from './api/controllers/SuggestedLoadsController';
+import { suggestedLoadsRoutes } from './api/routes/suggestedLoadsRoutes';
 import { createIroningModule } from './services/ironing/ironingModule';
 import { Clock } from './domain/Clock';
 import { SystemClock } from './domain/Clock';
@@ -81,6 +84,11 @@ export function createApp(options: CreateAppOptions = {}) {
     itemService,
     ironing.careRules,
     ironing.queue
+  );
+  // Smart wash scheduling: read-only suggestions, mounted before /laundry so the paths cannot clash.
+  app.use(
+    '/laundry/suggested-loads',
+    suggestedLoadsRoutes(new SuggestedLoadsController(new LoadSuggestionService(laundryService, ironing.careRules)))
   );
   app.use('/laundry', laundryRoutes(new LaundryController(laundryService)));
   app.use('/ironing', ironing.router);

@@ -197,6 +197,20 @@ server runs. When a load reaches `done`, items whose fabric needs ironing get st
 | `POST /laundry/loads/:loadId/advance` | — | 200 and the load at its next stage |
 | `DELETE /laundry/loads/:loadId/items/:itemId` | — | 200 and the load without that item |
 
+### Smart wash scheduling (bonus)
+
+The Laundry page shows **Suggested loads**: it sorts the user's dirty items into loads that are safe to wash together, with a **Create this load** button on each and a **Create all loads** button. Each suggestion also lists the items that will need ironing afterwards, so the user knows what is coming to the ironing queue.
+
+| Method and path | Response |
+| --- | --- |
+| `GET /laundry/suggested-loads` | 200 and `[{ label, colorGroup, fabricGroup, itemIds, items, needsIroning }]`; an empty list when nothing is dirty |
+
+How the grouping works: items go in the same suggestion when they have the same color group and the same fabric group, which is exactly the rule `LaundryService.createLoad` checks, so a suggestion is never refused for mixing groups. Only the caller's items with status `dirty` are used (items in a load are `in_laundry` and are left out). Suggestions are ordered largest group first, then by color group and fabric group name, and items by id. `needsIroning` is answered by the existing `CareRules.needsIroning`. There is no maximum load size, because the server has none. The endpoint only reads; "Create all" calls the normal `POST /laundry/loads` once per suggestion, one after another, and shows which loads were created and which failed and why.
+
+- Declarative core: `backend/src/services/laundry/groupDirtyItems.ts` (pure, no I/O).
+- Imperative service: `backend/src/services/laundry/LoadSuggestionService.ts`.
+- Page rules: `frontend/suggested-loads-logic.js`.
+
 ## Ironing module
 
 When a laundry load is done, items whose fabric needs ironing go to the ironing queue instead of

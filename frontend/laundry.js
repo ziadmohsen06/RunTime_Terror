@@ -4,16 +4,20 @@
 // Item names come from users, so the page only ever sets textContent, never innerHTML.
 (function () {
   const L = window.LaundryLogic;
+  const S = window.SuggestedLoadsLogic;
 
   const el = {
     cleanItems: document.getElementById('cleanItems'),
     dirtyItems: document.getElementById('dirtyItems'),
     createLoadButton: document.getElementById('createLoadButton'),
     loads: document.getElementById('loads'),
+    suggestedLoads: document.getElementById('suggestedLoads'),
+    createAllButton: document.getElementById('createAllButton'),
   };
 
   // What the page shows: everything comes from the server, apart from the selection.
-  const data = { items: [], dirty: [], loads: [], selected: new Set() };
+  const data = { items: [], dirty: [], loads: [], selected: new Set(), suggestions: [], suggestionsError: null, summary: null };
+  let suggestBusy = false; // one suggestion request at a time, so nothing is sent twice
 
   // ---------- API ----------
   class ApiError extends Error {
@@ -107,17 +111,22 @@
     box.setAttribute('role', 'alert');
     box.appendChild(document.createTextNode(L.describeError(error.status || 0, error.serverMessage, 'load') + ' '));
     box.appendChild(button('Retry', 'btn btn-secondary', () => load()));
-    for (const target of [el.cleanItems, el.dirtyItems, el.loads]) target.replaceChildren();
+    for (const target of [el.cleanItems, el.dirtyItems, el.loads, el.suggestedLoads]) target.replaceChildren();
+    el.createAllButton.hidden = true;
     el.cleanItems.appendChild(box);
   }
 
   async function refresh() {
     try {
-      const [items, dirty, loads] = await Promise.all([
+      const [items, dirty, loads, suggestions] = await Promise.all([
         request('GET', '/items'),
         request('GET', '/laundry/dirty-items'),
         request('GET', '/laundry/loads'),
+        // A failing suggestions request must not hide the rest of the page.
+        request('GET', '/laundry/suggested-loads').catch((error) => ({ failed: error })),
       ]);
+      data.suggestions = Array.isArray(suggestions) ? suggestions : [];
+      data.suggestionsError = Array.isArray(suggestions) ? null : suggestions.failed;
       data.items = items;
       data.dirty = dirty;
       data.loads = loads;
@@ -131,7 +140,7 @@
   }
 
   function load() {
-    for (const target of [el.cleanItems, el.dirtyItems, el.loads]) target.replaceChildren(stateBox('Loading...', true));
+    for (const target of [el.cleanItems, el.dirtyItems, el.loads, el.suggestedLoads]) target.replaceChildren(stateBox('Loading...', true));
     return refresh();
   }
 
@@ -156,6 +165,55 @@
     );
   }
 
+  // Suggested loads. Each load is created through the normal POST /laundry/loads, so the server
+  // checks it like any other load. While any of these requests runs, every suggestion button is
+  // disabled. Afterwards the page always refreshes (also after a failure).
+  async function runSuggested(clicked, work) {
+    if (suggestBusy) return;
+    suggestBusy = true;
+    data.summary = null;
+    setSuggestButtons(clicked);
+    try {
+      await work();
+    } finally {
+      try {
+        await refresh();
+      } finally {
+        suggestBusy = false;
+        renderSuggestions();
+      }
+    }
+  }
+
+  function createSuggested(suggestion, node) {
+    return runSuggested(node, async () => {
+      try {
+        const created = await request('POST', '/laundry/loads', S.buildCreateRequest(suggestion));
+        Shell.toast('Load #' + created.id + ' created (' + suggestion.label + ').', 'success');
+      } catch (error) {
+        Shell.toast(S.describeFailure(error.status || 0, error.serverMessage), 'error');
+      }
+    });
+  }
+
+  function createAllSuggested(node) {
+    const suggestions = data.suggestions.slice();
+    return runSuggested(node, async () => {
+      const outcomes = await S.createAll(suggestions, (suggestion) =>
+        request('POST', '/laundry/loads', S.buildCreateRequest(suggestion))
+      );
+      data.summary = S.summarize(outcomes);
+      Shell.toast(data.summary.message, data.summary.tone);
+    });
+  }
+
+  function setSuggestButtons(clicked) {
+    for (const node of [el.createAllButton, ...el.suggestedLoads.querySelectorAll('button')]) {
+      node.disabled = suggestBusy;
+      if (suggestBusy && node === clicked) node.textContent = 'Working...';
+    }
+  }
+
   function advance(loadItem, node) {
     return withBusy(node, () =>
       perform('advance', async () => {
@@ -177,8 +235,88 @@
   // ---------- Rendering ----------
   function render() {
     renderClean();
+    renderSuggestions();
     renderDirty();
     renderLoads();
+  }
+
+  function icon(paths) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of paths) {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      svg.appendChild(path);
+    }
+    return svg;
+  }
+  const ICON_LAYERS = ['M12 3 3 8l9 5 9-5-9-5Z', 'M3 13l9 5 9-5'];
+  const ICON_IRON = ['M3 18h18', 'M4 18c0-5 3-9 8-9h2a6 6 0 0 1 6 6v3', 'M9 13h4'];
+
+  function renderSummary() {
+    const summary = data.summary;
+    const box = h('div', 'notice suggest-summary ' + (summary.tone === 'success' ? 'notice-success' : 'notice-error'));
+    box.setAttribute('role', summary.tone === 'success' ? 'status' : 'alert');
+    box.appendChild(h('strong', null, summary.message));
+    if (summary.failed.length > 0) {
+      const list = h('ul');
+      for (const failure of summary.failed) list.appendChild(h('li', null, S.failureLine(failure)));
+      box.appendChild(list);
+    }
+    return box;
+  }
+
+  function renderSuggestion(suggestion) {
+    const view = S.viewModel(suggestion);
+    const card = h('article', 'card static suggest-card');
+    const head = h('div', 'suggest-title');
+    head.append(icon(ICON_LAYERS), h('h3', null, view.title), h('span', 'count-badge', view.countText));
+    card.appendChild(head);
+
+    const list = h('ul', 'list');
+    for (const item of view.items) {
+      const row = h('li', 'list-row');
+      const text = h('div', 'grow');
+      text.append(h('strong', null, item.name), h('div', 'muted', item.details));
+      row.append(text, Shell.statusChip(item.status));
+      list.appendChild(row);
+    }
+    card.appendChild(list);
+
+    if (view.ironingNote) {
+      const names = view.items.filter((item) => item.needsIroning).map((item) => item.name).join(', ');
+      const note = h('div', 'suggest-note');
+      note.append(icon(ICON_IRON), document.createTextNode(view.ironingNote + ': ' + names + '.'));
+      card.appendChild(note);
+    }
+
+    const footer = h('div', 'load-footer');
+    const create = button('Create this load', 'btn', (node) => createSuggested(suggestion, node));
+    create.disabled = suggestBusy;
+    footer.appendChild(create);
+    card.appendChild(footer);
+    return card;
+  }
+
+  function renderSuggestions() {
+    el.createAllButton.hidden = !S.showCreateAll(data.suggestions);
+    el.createAllButton.disabled = suggestBusy;
+    const parts = [];
+    if (data.summary) parts.push(renderSummary());
+    if (data.suggestionsError) {
+      const box = h('div', 'notice notice-error');
+      box.setAttribute('role', 'alert');
+      box.appendChild(document.createTextNode(L.describeError(data.suggestionsError.status || 0, data.suggestionsError.serverMessage, 'load') + ' '));
+      box.appendChild(button('Retry', 'btn btn-secondary', () => refresh()));
+      parts.push(box);
+    } else if (data.suggestions.length === 0) {
+      parts.push(stateBox(S.EMPTY_MESSAGE, false));
+    } else {
+      parts.push(...data.suggestions.map(renderSuggestion));
+    }
+    el.suggestedLoads.replaceChildren(...parts);
   }
 
   function renderClean() {
@@ -297,5 +435,6 @@
   }
 
   el.createLoadButton.addEventListener('click', () => createLoad(el.createLoadButton));
+  el.createAllButton.addEventListener('click', () => createAllSuggested(el.createAllButton));
   load();
 })();
