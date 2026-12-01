@@ -5,7 +5,7 @@ import { NotFoundError, ValidationError } from '../../src/domain/errors/AppError
 import { ItemService } from '../../src/services/items/ItemService';
 import { ItemReferenceCleaner } from '../../src/services/items/ItemReferenceCleaner';
 
-// Derived stories US-I1 (edit an item) and US-I2 (delete an item and clean up after it).
+// Derived stories US-I9 (edit an item) and US-I10 (delete an item and clean up after it).
 describe('ItemService edit and delete', () => {
   let repo: InMemoryItemRepository;
   let service: ItemService;

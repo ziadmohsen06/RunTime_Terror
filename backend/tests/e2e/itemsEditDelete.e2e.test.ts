@@ -4,7 +4,7 @@ import { createApp } from '../../src/app';
 import { initRecurringSchema } from '../../src/repositories/implementations/sqlite/recurringSchema';
 import { AuthedAgent, authedAgent } from '../helpers/auth';
 
-// Derived stories US-I1 (edit an item) and US-I2 (delete an item and clean up after it).
+// Derived stories US-I9 (edit an item) and US-I10 (delete an item and clean up after it).
 function suite(label: string, makeApp: () => ReturnType<typeof createApp>) {
   describe(`Items edit and delete API (E2E, ${label})`, () => {
     let app: ReturnType<typeof createApp>;

@@ -20,7 +20,7 @@ import { ILoadRepository } from '../../../src/repositories/interfaces/ILoadRepos
 import { IOutfitRepository } from '../../../src/repositories/interfaces/IOutfitRepository';
 import { IWearLogRepository } from '../../../src/repositories/interfaces/IWearLogRepository';
 
-// Derived stories US-I1 (edit an item) and US-I2 (delete an item and clean up after it):
+// Derived stories US-I9 (edit an item) and US-I10 (delete an item and clean up after it):
 // both implementations of each repository must behave the same.
 
 function itemContract(name: string, make: () => IItemRepository) {

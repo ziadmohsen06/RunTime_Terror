@@ -26,7 +26,7 @@ const options = (html: string, id: string) => {
 describe('items.html', () => {
   const html = read('items.html');
 
-  // US-I3: fixed categories in a dropdown, the same list in the add form and the filter.
+  // US-I11: fixed categories in a dropdown, the same list in the add form and the filter.
   it('has a fixed category dropdown in the add form', () => {
     expect(options(html, 'category').map((o) => o.label)).toEqual(['Choose category', 'Tops', 'Bottoms', 'Jackets', 'Shoes']);
   });
@@ -45,7 +45,7 @@ describe('items.html', () => {
     expect(filter.slice(1)).toEqual(add);
   });
 
-  // US-I1 / US-I2: the edit toggle for multi-select delete, and the form reused for editing.
+  // US-I9 / US-I10: the edit toggle for multi-select delete, and the form reused for editing.
   it('has an Edit button in the My items header and the controls for selecting and deleting', () => {
     for (const id of ['selectModeButton', 'bulkBar', 'selectedCount', 'deleteSelectedButton', 'cancelEditButton', 'formHeading']) {
       expect(html).toContain(`id="${id}"`);
@@ -59,7 +59,7 @@ describe('items.html', () => {
     expect(html.indexOf('items-logic.js')).toBeLessThan(html.indexOf('items.js"'));
   });
 
-  // US-I4: the ironing link is a button.
+  // US-I12: the ironing link is a button.
   it('shows "Go to ironing queue" as a button that goes to the ironing page', () => {
     expect(html).toMatch(/<a[^>]*class="[^"]*\bbtn\b[^"]*"[^>]*href="ironing\.html"[^>]*>\s*Go to ironing queue/);
   });
@@ -214,7 +214,7 @@ describe('ItemsLogic errors', () => {
 describe('login redirect rules', () => {
   const L = load('login-logic.js', 'LoginLogic');
 
-  // US-I5: logged out -> sent to login with a message; logged in -> the login page is skipped.
+  // US-I13: logged out -> sent to login with a message; logged in -> the login page is skipped.
   it('says authentication is required and names the page that was asked for', () => {
     expect(L.authRequiredMessage('?next=laundry.html')).toBe('Authentication required. Please log in to open Laundry.');
     expect(L.authRequiredMessage('?next=wear-log.html')).toBe('Authentication required. Please log in to open Wear log.');
