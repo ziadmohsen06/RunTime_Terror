@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,8 +6,10 @@
   <title>My Closet</title>
 
   <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="items.css">
   <script src="auth.js"></script>
   <script src="shell.js"></script>
+  <script src="items-logic.js"></script>
   <script src="items.js" defer></script>
 </head>
 
@@ -16,10 +17,10 @@
   <main class="main">
     <h1>My Closet</h1>
     <p class="muted">Manage your clothes and keep track of their status.</p>
-    <p><a href="ironing.html">Go to ironing queue</a></p>
+    <p><a class="btn btn-secondary" href="ironing.html">Go to ironing queue</a></p>
 
-    <section class="card static">
-      <h2>Add a clothing item</h2>
+    <section class="card static" aria-labelledby="formHeading">
+      <h2 id="formHeading">Add a clothing item</h2>
 
       <form id="itemForm">
         <div class="form-grid">
@@ -30,7 +31,13 @@
 
           <div>
             <label for="category">Category *</label>
-            <input id="category" name="category" required placeholder="e.g. Tops">
+            <select id="category" name="category" required>
+              <option value="">Choose category</option>
+              <option value="Tops">Tops</option>
+              <option value="Bottoms">Bottoms</option>
+              <option value="Jackets">Jackets</option>
+              <option value="Shoes">Shoes</option>
+            </select>
           </div>
 
           <div>
@@ -42,11 +49,11 @@
             <label for="season">Season *</label>
             <select id="season" name="season" required>
               <option value="">Choose season</option>
-              <option>Spring</option>
-              <option>Summer</option>
-              <option>Autumn</option>
-              <option>Winter</option>
-              <option>All Season</option>
+              <option value="Spring">Spring</option>
+              <option value="Summer">Summer</option>
+              <option value="Autumn">Autumn</option>
+              <option value="Winter">Winter</option>
+              <option value="All Season">All Season</option>
             </select>
           </div>
 
@@ -61,14 +68,35 @@
           </div>
         </div>
 
-        <button type="submit" class="btn" id="addButton">Add Item</button>
+        <div class="form-actions">
+          <button type="submit" class="btn" id="addButton">Add Item</button>
+        </div>
       </form>
 
       <p id="formMessage" role="status" aria-live="polite"></p>
     </section>
 
     <section class="card static">
-      <h2>My items</h2>
+      <div class="section-head">
+        <h2>My items</h2>
+        <button type="button" class="btn btn-secondary" id="selectModeButton" aria-pressed="false">Edit</button>
+      </div>
+
+      <div class="bulk-bar" id="bulkBar" hidden>
+        <span id="selectedCount" class="num" aria-live="polite">No items selected</span>
+        <button type="button" class="btn btn-secondary" id="selectAllButton">Select all</button>
+        <button type="button" class="btn" id="deleteSelectedButton" disabled>Delete selected</button>
+      </div>
+
+      <div class="notice notice-error" id="confirmBar" role="alert" hidden>
+        <span id="confirmText"></span>
+        <div class="form-actions">
+          <button type="button" class="btn" id="confirmDeleteButton">Yes, delete</button>
+          <button type="button" class="btn btn-secondary" id="keepButton">Keep items</button>
+        </div>
+      </div>
+
+      <div id="bulkResult" role="status" aria-live="polite"></div>
 
       <div class="chip-row" id="statusFilters" aria-label="Filter items by status">
         <button type="button" class="chip is-active" data-status="">All</button>
@@ -81,7 +109,13 @@
       <div class="form-grid filters">
         <div>
           <label for="filterCategory">Category</label>
-          <input id="filterCategory" placeholder="e.g. Tops">
+          <select id="filterCategory">
+            <option value="">All categories</option>
+            <option value="Tops">Tops</option>
+            <option value="Bottoms">Bottoms</option>
+            <option value="Jackets">Jackets</option>
+            <option value="Shoes">Shoes</option>
+          </select>
         </div>
 
         <div>
@@ -91,7 +125,14 @@
 
         <div>
           <label for="filterSeason">Season</label>
-          <input id="filterSeason" placeholder="e.g. Summer">
+          <select id="filterSeason">
+            <option value="">All seasons</option>
+            <option value="Spring">Spring</option>
+            <option value="Summer">Summer</option>
+            <option value="Autumn">Autumn</option>
+            <option value="Winter">Winter</option>
+            <option value="All Season">All Season</option>
+          </select>
         </div>
       </div>
 
@@ -106,8 +147,67 @@
       </div>
 
       <p id="itemCount" class="muted num mt" aria-live="polite">Loading items...</p>
-      <div id="itemsList" class="card-grid"></div>
+      <div id="itemsList" class="card-grid item-grid"></div>
     </section>
   </main>
+
+  <dialog id="editDialog" class="edit-dialog" aria-labelledby="editHeading">
+    <form id="editForm">
+      <h2 id="editHeading">Edit item</h2>
+
+      <div class="edit-fields">
+        <div>
+          <label for="editName">Item name *</label>
+          <input id="editName" name="name" required>
+        </div>
+
+        <div>
+          <label for="editCategory">Category *</label>
+          <select id="editCategory" name="category" required>
+            <option value="">Choose category</option>
+            <option value="Tops">Tops</option>
+            <option value="Bottoms">Bottoms</option>
+            <option value="Jackets">Jackets</option>
+            <option value="Shoes">Shoes</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="editColor">Color *</label>
+          <input id="editColor" name="color" required>
+        </div>
+
+        <div>
+          <label for="editSeason">Season *</label>
+          <select id="editSeason" name="season" required>
+            <option value="">Choose season</option>
+            <option value="Spring">Spring</option>
+            <option value="Summer">Summer</option>
+            <option value="Autumn">Autumn</option>
+            <option value="Winter">Winter</option>
+            <option value="All Season">All Season</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="editFabric">Fabric *</label>
+          <input id="editFabric" name="fabric" required>
+        </div>
+
+        <div>
+          <label for="editPhotoUrl">Photo URL (optional)</label>
+          <input id="editPhotoUrl" name="photoUrl" type="url" placeholder="https://...">
+        </div>
+      </div>
+
+      <p id="editLockHint" class="muted" hidden>Color and fabric are locked while the item is in the laundry or the ironing queue.</p>
+      <p id="editMessage" role="alert" aria-live="polite"></p>
+
+      <div class="form-actions">
+        <button type="submit" class="btn" id="editSaveButton">Save changes</button>
+        <button type="button" class="btn btn-secondary" id="cancelEditButton">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

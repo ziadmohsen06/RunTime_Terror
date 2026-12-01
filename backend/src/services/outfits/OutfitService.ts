@@ -20,6 +20,11 @@ export class OutfitService {
     private readonly outfits: IOutfitRepository
   ) {}
 
+  /** Called by ItemService when an item is deleted (ItemReferenceCleaner). */
+  async removeItem(_userId: number, itemId: number): Promise<void> {
+    await this.outfits.removeItem(itemId);
+  }
+
   async createOutfit(userId: number, input: CreateOutfitInput): Promise<OutfitWithItems> {
     const name = input.name?.trim();
     if (!name) {

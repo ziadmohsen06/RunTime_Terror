@@ -11,6 +11,12 @@ export class InMemoryWearLogRepository implements IWearLogRepository {
     return log;
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    this.logs = this.logs
+      .map((log) => ({ ...log, itemIds: log.itemIds.filter((id) => id !== itemId) }))
+      .filter((log) => log.itemIds.length > 0);
+  }
+
   // Newest date first; for the same date, the most recently logged first.
   async findAll(userId: number): Promise<WearLog[]> {
     return this.logs

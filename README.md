@@ -176,6 +176,8 @@ Stores closet items. Every item has one status: `clean`, `dirty`, `in_laundry`,
 | `POST /items` | `{ name, category, color, season, fabric }` | 201 and the item |
 | `GET /items?category=&color=&season=&status=` | optional filters | 200 and the caller's items |
 | `GET /items/:id` | — | 200 and the item; 404 if missing or not the caller's |
+| `PATCH /items/:id` | any of `{ name, category, color, season, fabric, photoUrl }` (empty `photoUrl` removes the photo) | 200 and the item; 400 for a blank field, an empty body or a `status`; 404 if missing or not the caller's; **409 if `color` or `fabric` change while the item is in the laundry or ironing** |
+| `DELETE /items/:id` | — | 200 and `{ id }`; 404 if missing or not the caller's. The item is first removed from its laundry load, outfits and wear logs (a load, outfit or log left with no items is deleted) |
 
 Item status is never set directly through the items API: it only changes through the
 laundry and ironing endpoints, which go through the state machine (NFR1).

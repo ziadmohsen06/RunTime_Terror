@@ -28,7 +28,11 @@ function createRepository(db?: Database.Database): IWearLogRepository {
 }
 
 // Wires repository -> service -> controller -> routes for the Wear Log module.
-export function createWearLogRouter({ items, outfits, clock, db }: WearLogModuleOptions): Router {
+export function createWearLogModule({ items, outfits, clock, db }: WearLogModuleOptions) {
   const service = new WearLogService(items, createRepository(db), clock, outfits);
-  return wearLogRoutes(new WearLogController(service));
+  return { router: wearLogRoutes(new WearLogController(service)), service };
+}
+
+export function createWearLogRouter(options: WearLogModuleOptions): Router {
+  return createWearLogModule(options).router;
 }

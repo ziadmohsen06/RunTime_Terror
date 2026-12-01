@@ -43,6 +43,21 @@ export class SqliteOutfitRepository implements IOutfitRepository {
     return { ...newOutfit, id: save(), createdAt };
   }
 
+  async removeItem(itemId: number): Promise<void> {
+    const affected = this.db.prepare('SELECT DISTINCT outfit_id FROM outfit_items WHERE item_id = ?');
+    const removeRows = this.db.prepare('DELETE FROM outfit_items WHERE item_id = ?');
+    const remaining = this.db.prepare('SELECT COUNT(*) AS n FROM outfit_items WHERE outfit_id = ?');
+    const deleteOutfit = this.db.prepare('DELETE FROM outfits WHERE id = ?');
+
+    this.db.transaction(() => {
+      const ids = (affected.all(itemId) as { outfit_id: number }[]).map((r) => r.outfit_id);
+      removeRows.run(itemId);
+      for (const id of ids) {
+        if ((remaining.get(id) as { n: number }).n === 0) deleteOutfit.run(id);
+      }
+    })();
+  }
+
   async findAll(userId: number): Promise<Outfit[]> {
     const rows = this.db
       .prepare('SELECT * FROM outfits WHERE user_id = ? ORDER BY id DESC')

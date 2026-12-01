@@ -26,7 +26,7 @@ import { SqliteItemRepository } from './repositories/implementations/SqliteItemR
 import fs from 'fs';
 import path from 'path';
 import { createOutfitModule } from './services/outfits/outfitModule';
-import { createWearLogRouter } from './services/wearlog/wearLogModule';
+import { createWearLogModule } from './services/wearlog/wearLogModule';
 import { createAuthModule } from './services/auth/authModule';
 
 export interface CreateAppOptions {
@@ -94,9 +94,12 @@ export function createApp(options: CreateAppOptions = {}) {
   app.use('/ironing', ironing.router);
   const outfits = createOutfitModule({ items: itemService, db: options.db });
   app.use('/outfits', outfits.router);
+  const wearLog = createWearLogModule({ items: itemService, outfits: outfits.service, clock: options.clock ?? new SystemClock(), db: options.db });
+  // Deleting an item also removes it from loads, outfits and wear logs, which keep item ids without a foreign key.
+  for (const cleaner of [laundryService, outfits.service, wearLog.service]) itemService.registerCleaner(cleaner);
     app.use(
     '/wearlog',
-    createWearLogRouter({ items: itemService, outfits: outfits.service, clock: options.clock ?? new SystemClock(), db: options.db })
+    wearLog.router
   );
 
   const recurring =

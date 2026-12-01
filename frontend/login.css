@@ -78,3 +78,6 @@ input[aria-invalid="true"] { border-color: var(--status-dirty-fg); }
 @media (max-width: 720px) {
   .login-page { padding: 16px; }
 }
+
+/* "Please log in" message shown when a page sent the visitor here. */
+.notice-info { background: var(--accent-soft-bg); color: var(--accent-soft-fg); }

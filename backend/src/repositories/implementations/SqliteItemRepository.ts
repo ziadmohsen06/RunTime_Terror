@@ -5,6 +5,7 @@ import { ItemStatus } from '../../domain/enums/ItemStatus';
 import {
   IItemRepository,
   ItemFilter,
+  ItemPatch,
 } from '../interfaces/IItemRepository';
 
 interface ItemRow {
@@ -107,6 +108,28 @@ export class SqliteItemRepository implements IItemRepository {
       .get(id) as ItemRow | undefined;
 
     return row ? mapItem(row) : null;
+  }
+
+  async update(id: number, patch: ItemPatch): Promise<Item | null> {
+    const columns: Record<keyof ItemPatch, string> = {
+      name: 'name',
+      category: 'category',
+      color: 'color',
+      season: 'season',
+      fabric: 'fabric',
+      photoUrl: 'photo_url',
+    };
+    const entries = (Object.keys(columns) as (keyof ItemPatch)[]).filter((key) => patch[key] !== undefined);
+    if (entries.length > 0) {
+      this.db
+        .prepare(`UPDATE items SET ${entries.map((key) => `${columns[key]} = ?`).join(', ')} WHERE id = ?`)
+        .run(...entries.map((key) => patch[key] ?? null), id);
+    }
+    return this.findById(id);
+  }
+
+  async delete(id: number): Promise<boolean> {
+    return this.db.prepare('DELETE FROM items WHERE id = ?').run(id).changes > 0;
   }
 
   async updateStatus(

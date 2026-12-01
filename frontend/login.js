@@ -3,6 +3,14 @@
 // need no token yet, so this page uses plain fetch; every other page uses authFetch.
 (function () {
   const logic = window.LoginLogic;
+
+  // Already logged in: there is nothing to do here, so go straight to the page that was asked for.
+  // (An expired token is dealt with by that page: its first request gets a 401 and comes back here logged out.)
+  const alreadyAt = logic.redirectIfLoggedIn(Boolean(window.Auth && Auth.getToken()), location.search);
+  if (alreadyAt) {
+    location.replace(alreadyAt);
+    return;
+  }
   const THEME_KEY = 'closet.theme';
   const byId = (id) => document.getElementById(id);
 
@@ -170,4 +178,8 @@
 
   renderToggle();
   applyMode('login');
+
+  // Sent here by a page that needs a login: say so.
+  const authRequired = logic.authRequiredMessage(location.search);
+  if (authRequired) showFormMessage(authRequired, 'info');
 })();

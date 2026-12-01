@@ -1,6 +1,6 @@
 import { Item, NewItem } from '../../domain/entities/Item';
 import { ItemStatus } from '../../domain/enums/ItemStatus';
-import { IItemRepository, ItemFilter } from '../interfaces/IItemRepository';
+import { IItemRepository, ItemFilter, ItemPatch } from '../interfaces/IItemRepository';
 
 // Matches the SQLite repository, which compares these fields ignoring case.
 function sameText(a: string, b: string): boolean {
@@ -32,6 +32,21 @@ export class InMemoryItemRepository implements IItemRepository {
         (!filter.season || sameText(i.season, filter.season)) &&
         (!filter.status || i.status === filter.status)
     );
+  }
+
+  async update(id: number, patch: ItemPatch): Promise<Item | null> {
+    const item = this.items.find((i) => i.id === id);
+    if (!item) return null;
+    const { photoUrl, ...fields } = patch;
+    Object.assign(item, fields);
+    if (photoUrl !== undefined) item.photoUrl = photoUrl ?? undefined;
+    return item;
+  }
+
+  async delete(id: number): Promise<boolean> {
+    const before = this.items.length;
+    this.items = this.items.filter((i) => i.id !== id);
+    return this.items.length < before;
   }
 
   async findById(id: number): Promise<Item | null> {
