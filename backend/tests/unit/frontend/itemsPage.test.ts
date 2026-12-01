@@ -268,3 +268,80 @@ describe('edit dialog', () => {
     expect(js).not.toContain("'Edit item'");
   });
 });
+
+// US-I15: item cards are horizontal, pack tightly in a 6-column grid, and are spaced only by the gap.
+describe('closet card layout', () => {
+  const L = load('items-logic.js', 'ItemsLogic');
+  const theme = read('theme.css');
+  const block = (selector: string) => {
+    const at = theme.indexOf(selector + ' {');
+    expect(at).toBeGreaterThan(-1);
+    return theme.slice(at, theme.indexOf('}', at));
+  };
+  const has = (flag: boolean) => (flag ? 'photo' : '');
+  const items = (flags: boolean[]) => flags.map((f, i) => ({ id: i + 1, photoUrl: f ? 'https://x.test/a.png' : undefined }));
+  const spans = (flags: boolean[]) => L.layoutItems(items(flags), (i: any) => Boolean(i.photoUrl)).map((c: any) => [c.item.id, c.span]);
+
+  it('puts the items grid on the closet list only, and keeps the shared .card-grid as it was', () => {
+    expect(read('items.html')).toMatch(/id="itemsList" class="card-grid item-grid"/);
+    expect(block('.card-grid')).toContain('repeat(auto-fill, minmax(220px, 1fr))');
+    expect(block('.card')).toContain('margin-bottom: 20px');
+  });
+
+  it('uses 6 columns, dense packing and one 16px gap, with no margin on the cards', () => {
+    const grid = block('.card-grid.item-grid');
+    expect(grid).toContain('grid-template-columns: repeat(6, 1fr)');
+    expect(grid).toContain('grid-auto-flow: dense');
+    expect(grid).toContain('gap: 16px');
+    expect(block('.item-grid > .card')).toMatch(/margin: 0;/);
+  });
+
+  it('is horizontal: text left, a fixed 94px square photo on the right, wide cards span 3 and narrow 2', () => {
+    expect(block('.item-grid > .card.has-photo')).toContain('grid-column: span 3');
+    expect(block('.item-grid > .card')).toContain('grid-column: span 2');
+    expect(block('.item-grid .item-photo')).toMatch(/width: 94px;[\s\S]*height: 94px;[\s\S]*object-fit: cover/);
+  });
+
+  it('centers the text block, and centers it both ways when there is no photo', () => {
+    expect(block('.item-grid > .card')).toMatch(/align-items: center;[\s\S]*justify-content: center;[\s\S]*text-align: center/);
+    expect(block('.item-grid > .card.has-photo')).toMatch(/justify-content: space-between;[\s\S]*text-align: left/);
+  });
+
+  it('has no hover lift unless the card can be selected', () => {
+    expect(block('.item-grid > .card:hover')).toMatch(/transform: none;[\s\S]*box-shadow: none/);
+    expect(theme).toMatch(/\.item-grid > \.card\.is-selectable:hover/);
+  });
+
+  it('collapses to one column on phones', () => {
+    expect(theme).toMatch(/@media \(max-width: \d+px\) \{[^@]*\.card-grid\.item-grid \{[^}]*grid-template-columns: 1fr/);
+  });
+
+  it('shows photo cards first, in their own order, then the text-only cards', () => {
+    const order = spans([false, true, false, true, true, false]).map(([id]: any) => id);
+    expect(order).toEqual([2, 4, 5, 1, 3, 6]);
+  });
+
+  it('gives photo cards 3 units and text-only cards 2', () => {
+    expect(plain(spans([true, true, false, false, false]))).toEqual([[1, 3], [2, 3], [3, 2], [4, 2], [5, 2]]);
+  });
+
+  it('widens the last photo card to a full row when an odd one would leave a hole before the text-only cards', () => {
+    expect(plain(spans([true, true, true, false, false]))).toEqual([[1, 3], [2, 3], [3, 6], [4, 2], [5, 2]]);
+  });
+
+  it('leaves a last odd photo card alone when nothing follows it', () => {
+    expect(plain(spans([true, true, true]))).toEqual([[1, 3], [2, 3], [3, 3]]);
+    expect(plain(spans([true]))).toEqual([[1, 3]]);
+    expect(plain(spans([false]))).toEqual([[1, 2]]);
+    expect(spans([])).toEqual([]);
+  });
+
+  it('does not change its input, and asks the predicate who has a (working) photo', () => {
+    const input = items([false, true]);
+    const copy = JSON.parse(JSON.stringify(input));
+    const result = L.layoutItems(input, (i: any) => i.id === 1);
+    expect(JSON.parse(JSON.stringify(input))).toEqual(copy);
+    expect(result.map((c: any) => [c.item.id, c.photo])).toEqual([[1, true], [2, false]]);
+    expect(has(true)).toBe('photo');
+  });
+});
