@@ -167,16 +167,107 @@ describe('WearLogLogic history', () => {
     expect(logs).toEqual(copy);
   });
 
-  it('turns a log into its date and item names', () => {
-    const names = new Map([[1, 'Shirt'], [2, 'Jeans']]);
-    expect(plain(logic.describeLog(logs[0], names))).toEqual({ wornOn: '2026-11-27', names: ['Shirt', 'Jeans'] });
+});
+
+// History: one expandable row per day (US-W13).
+describe('WearLogLogic history rows', () => {
+  const logic = loadLogic();
+  const items = [
+    { id: 1, name: 'white tee', category: 'Tops', color: 'white' },
+    { id: 2, name: 'jeans', category: 'Bottoms', color: 'blue' },
+    { id: 3, name: 'adidas', category: 'Shoes', color: '' },
+  ];
+
+  it('makes one row per day, newest first, with each item and its "Category · color"', () => {
+    const logs = [
+      { id: 1, itemIds: [2], wornOn: '2026-11-30' },
+      { id: 2, itemIds: [1, 3], wornOn: '2026-12-04' },
+    ];
+    expect(plain(logic.groupByDay(logs, items))).toEqual([
+      { date: '2026-12-04', items: [{ name: 'white tee', detail: 'Tops · white' }, { name: 'adidas', detail: 'Shoes' }] },
+      { date: '2026-11-30', items: [{ name: 'jeans', detail: 'Bottoms · blue' }] },
+    ]);
   });
 
-  it('still shows a log whose item was deleted', () => {
-    expect(plain(logic.describeLog({ id: 9, itemIds: [5], wornOn: '2026-11-01' }, new Map()))).toEqual({
-      wornOn: '2026-11-01',
-      names: ['Removed item'],
-    });
+  it('merges two logs of the same day and lists a repeated item once', () => {
+    const logs = [
+      { id: 2, itemIds: [2, 1], wornOn: '2026-12-04' },
+      { id: 1, itemIds: [1], wornOn: '2026-12-04' },
+    ];
+    const days = logic.groupByDay(logs, items);
+    expect(days).toHaveLength(1);
+    expect(plain(days[0].items.map((item: any) => item.name))).toEqual(['jeans', 'white tee']);
+  });
+
+  it('still shows an item that was deleted after it was worn', () => {
+    expect(plain(logic.groupByDay([{ id: 9, itemIds: [5], wornOn: '2026-11-01' }], []))).toEqual([
+      { date: '2026-11-01', items: [{ name: 'Removed item', detail: '' }] },
+    ]);
+  });
+
+  it('gives no rows for no logs, and does not change the list it is given', () => {
+    expect(plain(logic.groupByDay([], items))).toEqual([]);
+    const logs = [
+      { id: 1, itemIds: [2], wornOn: '2026-11-30' },
+      { id: 2, itemIds: [1], wornOn: '2026-12-04' },
+    ];
+    const copy = JSON.parse(JSON.stringify(logs));
+    logic.groupByDay(logs, items);
+    expect(logs).toEqual(copy);
+  });
+
+  it.each([
+    ['2026-12-04', 'Fri 4 Dec'],
+    ['2026-01-01', 'Thu 1 Jan'],
+    ['2026-11-29', 'Sun 29 Nov'],
+  ])('writes %s as "%s"', (date, label) => {
+    expect(logic.dayLabel(date)).toBe(label);
+  });
+
+  it('previews the first three item names, with an ellipsis only when there are more', () => {
+    expect(logic.previewText(['white tee', 'jeans'])).toBe('white tee, jeans');
+    expect(logic.previewText(['white tee', 'jeans', 'adidas'])).toBe('white tee, jeans, adidas');
+    expect(logic.previewText(['white tee', 'jeans', 'adidas', 'cap'])).toBe('white tee, jeans, adidas…');
+  });
+
+  it('starts with only the most recent day open, and keeps what the person opened or closed', () => {
+    const choices = new Map<string, boolean>();
+    expect(logic.isDayOpen('2026-12-04', '2026-12-04', choices)).toBe(true);
+    expect(logic.isDayOpen('2026-11-30', '2026-12-04', choices)).toBe(false);
+    choices.set('2026-12-04', false);
+    choices.set('2026-11-30', true);
+    expect(logic.isDayOpen('2026-12-04', '2026-12-04', choices)).toBe(false);
+    expect(logic.isDayOpen('2026-11-30', '2026-12-04', choices)).toBe(true);
+  });
+});
+
+describe('wear history rows (page wiring)', () => {
+  const js = read('wear-log.js');
+  const css = read('wear-log.css');
+
+  it('makes each day a real button that says whether it is open and what it controls', () => {
+    expect(js).toMatch(/h\('button', 'wear-day-toggle'\)/);
+    expect(js).toMatch(/toggle\.type = 'button';/);
+    expect(js).toContain("toggle.setAttribute('aria-expanded', String(open));");
+    expect(js).toContain("toggle.setAttribute('aria-controls', panel.id);");
+    expect(js).toMatch(/panel\.hidden = !open;/);
+  });
+
+  it('keeps the ISO date as the tooltip and uses the pure helpers', () => {
+    expect(js).toMatch(/toggle\.title = day\.date;/);
+    for (const call of ['L.groupByDay(', 'L.dayLabel(', 'L.previewText(', 'L.isDayOpen(', 'L.filterHistory(']) {
+      expect(js).toContain(call);
+    }
+  });
+
+  it('draws the chevron as an SVG: down when open, right when closed', () => {
+    expect(js).toMatch(/createElementNS\([^)]*'svg'\)|createElementNS\(SVG_NS, 'svg'\)/);
+    expect(css).toMatch(/\.wear-day-toggle\[aria-expanded="true"\] \.wear-chevron \{ transform: rotate\(90deg\); \}/);
+  });
+
+  it('cuts a long preview with an ellipsis and really hides a closed day', () => {
+    expect(css).toMatch(/\.wear-preview \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+    expect(css).toMatch(/\.wear-day-items\[hidden\] \{ display: none; \}/);
   });
 });
 
