@@ -83,6 +83,11 @@ describe('recurring.html tabs', () => {
     expect(read('outfits.html')).toContain('class="tabs"');
   });
 
+  // .count-badge sets display, which would otherwise show an empty pill for a hidden badge.
+  it('really hides the badge at 0', () => {
+    expect(read('theme.css')).toMatch(/\.count-badge\[hidden\] \{ display: none; \}/);
+  });
+
   it('loads the page logic before the page script', () => {
     expect(html.indexOf('recurring-logic.js')).toBeGreaterThan(-1);
     expect(html.indexOf('recurring-logic.js')).toBeLessThan(html.indexOf('recurring.js"'));
