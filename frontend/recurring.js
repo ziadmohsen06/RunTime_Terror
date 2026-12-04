@@ -1,6 +1,8 @@
 // Recurring tasks page: weekly tasks, this week's occurrences and reminders.
 // Every API call goes through authFetch (adds the token, sends a 401 back to the login page).
 (function () {
+  const L = window.RecurringLogic;
+
   const DAY_LABELS = {
     MONDAY: 'Monday', TUESDAY: 'Tuesday', WEDNESDAY: 'Wednesday', THURSDAY: 'Thursday',
     FRIDAY: 'Friday', SATURDAY: 'Saturday', SUNDAY: 'Sunday',
@@ -18,6 +20,33 @@
     unreadCount: document.getElementById('unreadCount'),
     periodLabel: document.getElementById('periodLabel'),
   };
+
+  // ---------- Tabs ----------
+  // Only the selected tab's section is shown. The choice is kept while the page is open.
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  let currentTab = L.DEFAULT_TAB;
+
+  function selectTab(key) {
+    currentTab = key;
+    for (const tab of tabs) {
+      const selected = tab.dataset.tab === key;
+      const panel = document.getElementById(tab.getAttribute('aria-controls'));
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+      panel.hidden = !selected;
+    }
+  }
+
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
+    tab.addEventListener('keydown', (event) => {
+      const next = L.tabAfterKey(currentTab, event.key);
+      if (!next) return;
+      event.preventDefault();
+      selectTab(next);
+      tabs.find((other) => other.dataset.tab === next).focus();
+    });
+  }
 
   // ---------- Errors ----------
   // The API answers { error: { message } }. People never see that JSON: every status becomes
@@ -253,16 +282,17 @@
 
   // ---------- Reminders ----------
   function showUnread(count) {
-    el.unreadCount.hidden = false;
-    el.unreadCount.textContent = count + ' unread';
-    el.unreadCount.style.opacity = count === 0 ? '0.6' : '1';
+    const info = L.unreadBadge(count);
+    el.unreadCount.hidden = info.hidden;
+    el.unreadCount.textContent = info.text;
+    el.unreadCount.title = info.label;
   }
 
   async function loadReminders() {
     el.reminders.replaceChildren(state('Loading reminders...', true));
     try {
       const reminders = await request('GET', '/reminders');
-      showUnread(reminders.filter((reminder) => !reminder.read).length);
+      showUnread(L.unreadCount(reminders));
       if (reminders.length === 0) {
         el.reminders.replaceChildren(state('No reminders yet. They appear when a weekly task comes due.'));
         return;
@@ -294,7 +324,7 @@
       }
       el.reminders.replaceChildren(list);
     } catch (error) {
-      el.unreadCount.hidden = true;
+      showUnread(0);
       loadFailure(el.reminders, error, loadReminders);
     }
   }
@@ -316,6 +346,7 @@
     }
   });
 
+  selectTab(currentTab);
   loadOccurrences();
   loadReminders();
   loadTasks();

@@ -53,22 +53,31 @@
       </form>
     </section>
 
-    <section class="card static" aria-labelledby="thisWeekHeading">
-      <h2 id="thisWeekHeading">This week <span id="periodLabel" class="muted num"></span></h2>
+    <div class="tab-bar">
+      <div class="tabs" role="tablist" aria-label="Recurring tasks views">
+        <button type="button" role="tab" id="tab-week" data-tab="week" aria-controls="panel-week" aria-selected="true">This week</button>
+        <button type="button" role="tab" id="tab-reminders" data-tab="reminders" aria-controls="panel-reminders" aria-selected="false" tabindex="-1">Reminders <span id="unreadCount" class="count-badge num" hidden></span></button>
+        <button type="button" role="tab" id="tab-tasks" data-tab="tasks" aria-controls="panel-tasks" aria-selected="false" tabindex="-1">My weekly tasks</button>
+      </div>
+    </div>
+
+    <section class="card static" id="panel-week" role="tabpanel" aria-labelledby="tab-week">
+      <h2>This week <span id="periodLabel" class="muted num"></span></h2>
       <div id="occurrences"></div>
     </section>
 
-    <section class="card static" aria-labelledby="remindersHeading">
-      <h2 id="remindersHeading">Reminders <span id="unreadCount" class="count-badge num" hidden></span></h2>
+    <section class="card static" id="panel-reminders" role="tabpanel" aria-labelledby="tab-reminders" hidden>
+      <h2>Reminders</h2>
       <div id="reminders"></div>
     </section>
 
-    <section class="card static" aria-labelledby="tasksHeading">
-      <h2 id="tasksHeading">My weekly tasks</h2>
+    <section class="card static" id="panel-tasks" role="tabpanel" aria-labelledby="tab-tasks" hidden>
+      <h2>My weekly tasks</h2>
       <div id="tasks"></div>
     </section>
   </main>
 
+  <script src="recurring-logic.js"></script>
   <script src="recurring.js"></script>
 </body>
 </html>

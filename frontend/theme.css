@@ -486,6 +486,19 @@ a { color: var(--accent); }
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
+/* ---------- Pill tab bar (Outfits jump bar, Recurring tasks tabs) ---------- */
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); max-width: 100%; overflow-x: auto; }
+.tabs button { padding: 7px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: 600 14px var(--font-body); cursor: pointer; white-space: nowrap; transition: background-color 140ms ease-out, color 140ms ease-out; }
+.tabs button:hover { background: var(--nav-hover); }
+.tabs button[aria-current="true"], .tabs button[aria-selected="true"] { background: var(--accent); color: var(--on-accent); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.tabs button[aria-selected="true"]:focus-visible { outline-color: var(--on-accent); }
+.tabs .count-badge { margin-left: 4px; }
+.tab-bar { margin-bottom: 12px; }
+@media (max-width: 420px) {
+  .tabs button { padding: 7px 9px; font-size: 13px; }
+}
+
 /* ---------- Chips ---------- */
 .chip {
   display: inline-flex;
