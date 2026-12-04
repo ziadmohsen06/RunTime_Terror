@@ -239,9 +239,9 @@
   }
 
   // ---------- Profile (top right of every logged-in page) ----------
-  // A round icon with the user's initial. Screen readers hear "Account: <name>" ("My account" when
-  // there is no name). The email is never shown. The name is user data, so it only goes in through
-  // textContent / attributes, never HTML.
+  // A round button with the user's initial. Screen readers hear "Account: <name>" ("My account" when
+  // there is no name). The name is user data, so it only goes in through textContent / attributes,
+  // never HTML. profile.js adds the account pop-up it opens.
   function initialOf(user) {
     const source = String(user.name || '').trim() || String(user.email || '').trim();
     const first = Array.from(source)[0];
@@ -253,11 +253,12 @@
     const wrap = document.createElement('div');
     wrap.className = 'profile';
 
-    // Just an icon for now (a profile page may come later): not a button, not a focus stop, no popup.
-    const avatar = document.createElement('span');
-    avatar.className = 'profile-avatar';
+    const avatar = document.createElement('button');
+    avatar.type = 'button';
+    avatar.className = 'profile-avatar profile-button';
     avatar.textContent = initialOf(user);
-    avatar.setAttribute('role', 'img');
+    avatar.setAttribute('aria-haspopup', 'dialog');
+    avatar.setAttribute('aria-expanded', 'false');
     avatar.setAttribute('aria-label', displayName ? 'Account: ' + displayName : 'My account');
 
     wrap.appendChild(avatar);
