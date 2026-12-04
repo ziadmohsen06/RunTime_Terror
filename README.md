@@ -50,7 +50,7 @@ server as the API, so one command runs everything and open http://localhost:3000
 | `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
-| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
+| `wear-log.html` | Wear log | Pick what you wore from photos (or a saved outfit), see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
 | `recurring.html` | Recurring tasks | Add a weekly task; tabs for this week, reminders (with the unread count) and your weekly tasks. |
 
 `index.html` only redirects to `items.html`, so old links keep working.
@@ -84,7 +84,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 68 suites and 1,201 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 68 suites and 1,245 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -483,6 +483,14 @@ which clothes I wear the most and which ones I never wear.
 ### Page
 
 With `npm run dev` running, open `/wear-log.html`.
+
+- **Pick items:** choose the day (Today, Yesterday or Pick date) and a category, then tick photo
+  tiles. The panel beside them (below them under 900px) lists what will be logged; remove an item
+  there or untick its tile. Today sends no date, so the server's clock decides.
+- **Category chips** show only the categories your items have, using the Closet's names. Free-text
+  words are grouped as on the Outfits page ("jeans" is under Bottoms); unknown ones get their own chip.
+- **Saved outfit:** choose an outfit and, if it was not today, a date.
+- Logging the same item twice on one day is accepted; the history lists it once.
 
 ### API
 
