@@ -6,8 +6,24 @@
   // The same shape the server checks, so a typo is caught before a request is sent.
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  const normalise = (email) => String(email || '').trim().toLowerCase();
-  const emailChanged = (form, currentEmail) => normalise(form.email) !== normalise(currentEmail);
+  const MAX_AVATAR_URL_LENGTH = 2048;
+  const BAD_LINK = 'Enter a link that starts with http:// or https://.';
+
+  const trimmed = (value) => String(value || '').trim();
+  const emailChanged = (form, current) => trimmed(form.email).toLowerCase() !== trimmed(current.email).toLowerCase();
+  const nameChanged = (form, current) => trimmed(form.name) !== trimmed(current.name);
+  const avatarChanged = (form, current) => trimmed(form.avatarUrl) !== trimmed(current.avatarUrl);
+
+  // The address of a picture that may be shown, or null: http or https only, the server's rule.
+  function safeAvatarUrl(value) {
+    const link = trimmed(value);
+    if (!/^https?:\/\//i.test(link) || link.length > MAX_AVATAR_URL_LENGTH) return null;
+    try {
+      return new URL(link).href;
+    } catch (error) {
+      return null;
+    }
+  }
 
   // Only what the session really holds: the email, and the name when one was given.
   function accountRows(user) {
@@ -16,27 +32,39 @@
     return name ? [{ label: 'Name', value: name }, email] : [email];
   }
 
-  // form = { email, currentPassword, newPassword }. Returns one sentence per field that needs
-  // fixing (or `form` for the whole form), or {} when it can be sent.
-  function validate(form, currentEmail) {
+  // form = { name, email, avatarUrl, currentPassword, newPassword }; current is the account as it
+  // was when the form opened. Returns one sentence per field that needs fixing (or `form` for the
+  // whole form), or {} when it can be sent.
+  function validate(form, current) {
     const problems = {};
-    if (!EMAIL_PATTERN.test(String(form.email || '').trim())) {
+    if (!EMAIL_PATTERN.test(trimmed(form.email))) {
       problems.email = 'Enter a valid email, like name@example.com.';
+    }
+    const link = trimmed(form.avatarUrl);
+    if (link && avatarChanged(form, current)) {
+      if (link.length > MAX_AVATAR_URL_LENGTH) {
+        problems.avatarUrl = 'The picture link can be at most ' + MAX_AVATAR_URL_LENGTH + ' characters.';
+      } else if (!safeAvatarUrl(link)) {
+        problems.avatarUrl = BAD_LINK;
+      }
     }
     if (!form.currentPassword) problems.currentPassword = 'Enter your current password.';
     if (form.newPassword && form.newPassword.length < MIN_PASSWORD_LENGTH) {
       problems.newPassword = 'Use at least ' + MIN_PASSWORD_LENGTH + ' characters.';
     }
-    if (Object.keys(problems).length === 0 && !form.newPassword && !emailChanged(form, currentEmail)) {
-      problems.form = 'Change your email or enter a new password first.';
-    }
+    const changed =
+      form.newPassword || emailChanged(form, current) || nameChanged(form, current) || avatarChanged(form, current);
+    if (Object.keys(problems).length === 0 && !changed) problems.form = 'Change something first.';
     return problems;
   }
 
   // Only what changed. Passwords are sent exactly as typed, because spaces can be part of them.
-  function buildPatch(form, currentEmail) {
+  // An empty name or picture link removes it.
+  function buildPatch(form, current) {
     const patch = { currentPassword: form.currentPassword };
-    if (emailChanged(form, currentEmail)) patch.email = String(form.email).trim();
+    if (nameChanged(form, current)) patch.name = trimmed(form.name);
+    if (emailChanged(form, current)) patch.email = trimmed(form.email);
+    if (avatarChanged(form, current)) patch.avatarUrl = trimmed(form.avatarUrl);
     if (form.newPassword) patch.newPassword = form.newPassword;
     return patch;
   }
@@ -55,7 +83,9 @@
       case 400: {
         const message = sentence(serverMessage) || 'Please check what you typed and try again.';
         if (/current password/i.test(message)) return at('currentPassword', message);
-        if (/email or a new password/i.test(message)) return at('form', message);
+        if (/something to change/i.test(message)) return at('form', message);
+        if (/link/i.test(message)) return at('avatarUrl', message);
+        if (/name/i.test(message)) return at('name', message);
         if (/email/i.test(message)) return at('email', message);
         return at(/password/i.test(message) ? 'newPassword' : 'form', message);
       }
@@ -73,9 +103,12 @@
   }
 
   function successText(patch) {
-    if (patch.email && patch.newPassword) return 'Your email and password were updated.';
-    return patch.email ? 'Your email was updated.' : 'Your password was changed.';
+    const changed = Object.keys(patch).filter((key) => key !== 'currentPassword').sort().join();
+    if (changed === 'email') return 'Your email was updated.';
+    if (changed === 'newPassword') return 'Your password was changed.';
+    if (changed === 'email,newPassword') return 'Your email and password were updated.';
+    return 'Your account was updated.';
   }
 
-  window.ProfileLogic = { accountRows, validate, buildPatch, describeError, successText };
+  window.ProfileLogic = { safeAvatarUrl, accountRows, validate, buildPatch, describeError, successText };
 })();

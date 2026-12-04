@@ -252,7 +252,7 @@ a { color: var(--accent); }
 .drawer-backdrop { display: none; }
 
 /* ---------- Profile ----------
-   The round button, and the account pop-up under it (profile.js). */
+   The round button, and the account dialog it opens (profile.js). */
 .profile { display: flex; position: relative; }
 .profile-avatar {
   flex: none;
@@ -274,25 +274,49 @@ a { color: var(--accent); }
 .profile-avatar:hover { background: var(--accent-hover); }
 .profile-avatar:active { transform: scale(0.97); }
 
-.profile-popup {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 60;
-  width: min(320px, calc(100vw - 32px));
-  max-height: calc(100vh - 90px);
+/* A picture fills its circle; without one the first letter shows on the accent colour. */
+.profile-avatar { overflow: hidden; }
+.profile-avatar img, .profile-avatar-large img { width: 100%; height: 100%; object-fit: cover; }
+.profile-avatar-large {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 10px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 36px var(--font-heading);
+}
+
+/* The account dialog: centred by the browser over a dimmed page (showModal). */
+html.profile-open { overflow: hidden; }
+.profile-dialog {
+  width: min(480px, 92vw);
+  max-width: 92vw;
+  max-height: calc(100vh - 32px);
+  padding: 0;
   overflow-y: auto;
-  padding: 16px;
+  overscroll-behavior: contain;
   border: 1.5px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow);
   text-align: left;
+  font: 400 15px/1.5 var(--font-body);
 }
-.profile-popup[hidden], .profile-popup [hidden] { display: none; }
+.profile-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+.profile-dialog [hidden] { display: none; }
+/* Fills the dialog, so only a click on the backdrop lands on the dialog itself. */
+.profile-box { padding: 20px; }
+.profile-summary { text-align: center; margin-bottom: 18px; overflow-wrap: anywhere; }
+.profile-name { margin: 0; font: 600 20px var(--font-heading); }
+.profile-email { margin: 0; color: var(--muted); }
 .profile-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.profile-head h2 { margin: 0; font-size: 16px; }
+.profile-head h2 { margin: 0; font-size: 18px; }
 .profile-close {
   flex: none;
   width: 32px;

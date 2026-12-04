@@ -10,7 +10,7 @@ const read = (name: string) => fs.readFileSync(path.join(frontendDir, name), 'ut
 const plain = (value: unknown) => JSON.parse(JSON.stringify(value));
 
 function loadLogic() {
-  const sandbox: Record<string, any> = {};
+  const sandbox: Record<string, any> = { URL }; // browsers have it; a bare sandbox does not
   sandbox.window = sandbox;
   vm.runInNewContext(read('profile-logic.js'), sandbox);
   return sandbox.ProfileLogic;

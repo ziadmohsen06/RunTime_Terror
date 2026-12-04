@@ -365,7 +365,7 @@
     main.prepend(topbar);
   }
 
-  window.Shell = { NAV, statusInfo, statusChip, toast, currentTheme };
+  window.Shell = { NAV, statusInfo, statusChip, toast, currentTheme, initialOf };
 
   // auth.js registers its DOMContentLoaded handler first (it is loaded first), so its bar
   // already exists when this runs.

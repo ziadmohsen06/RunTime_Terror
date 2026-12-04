@@ -1,8 +1,10 @@
-// The account pop-up behind the profile button in the top right corner. shell.js builds the
-// button; this file adds the pop-up to it on every page that mounts the shell. Load it after
-// shell.js and profile-logic.js. Everything shown goes in through textContent.
+// The account dialog opened by the profile button in the top right corner. shell.js builds the
+// button; this file adds the dialog on every page that mounts the shell. Load it after shell.js
+// and profile-logic.js. Text goes in through textContent, the picture through the src property.
 // Passwords stay in their inputs only until they are read, and are sent only in the request body.
 (function () {
+  const L = window.ProfileLogic;
+
   function h(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -53,17 +55,36 @@
     return payload;
   }
 
-  function attach(trigger) {
-    const L = window.ProfileLogic;
-    let busy = false;
+  // The first letter, replaced by the picture only once it has really loaded: a link that fails,
+  // or "loads" with no pixels, simply leaves the letter.
+  function paintAvatar(node, user) {
+    const url = L.safeAvatarUrl(user.avatarUrl);
+    node.dataset.picture = url || '';
+    node.textContent = Shell.initialOf(user);
+    if (!url) return;
+    const image = document.createElement('img');
+    image.alt = '';
+    image.referrerPolicy = 'no-referrer'; // many image hosts refuse requests that carry another site as referrer
+    image.addEventListener('load', () => {
+      // The picture may have been changed again while this one was loading.
+      if (image.naturalWidth === 0 || node.dataset.picture !== url) return;
+      node.replaceChildren(image);
+    });
+    image.src = url;
+  }
 
-    const popup = h('div', 'profile-popup');
-    popup.id = 'profilePopup';
-    popup.hidden = true;
+  function attach(trigger) {
+    let busy = false;
+    let version = 0; // goes up with every save
+    let original = {}; // the account as it was when the form opened
+
+    const dialog = h('dialog', 'profile-dialog');
+    dialog.id = 'profilePopup';
     const title = h('h2', null, 'Your account');
     title.id = 'profileTitle';
-    popup.setAttribute('role', 'dialog');
-    popup.setAttribute('aria-labelledby', title.id);
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', title.id);
 
     const close = button('profile-close', '×');
     close.setAttribute('aria-label', 'Close');
@@ -72,18 +93,32 @@
 
     // ---------- View: who is signed in ----------
     const view = h('div');
+    const bigAvatar = h('span', 'profile-avatar-large');
+    bigAvatar.setAttribute('aria-hidden', 'true'); // the name and email are written under it
+    const summaryName = h('p', 'profile-name');
+    const summaryEmail = h('p', 'profile-email');
+    const summary = h('div', 'profile-summary');
+    summary.append(bigAvatar, summaryName, summaryEmail);
     const details = h('dl', 'profile-details');
-    const edit = button('btn btn-secondary', 'Edit');
-    view.append(details, edit);
+    const edit = button('btn', 'Edit');
+    const logout = button('btn btn-secondary', 'Log out');
+    const viewActions = h('div', 'profile-actions');
+    viewActions.append(edit, logout);
+    view.append(summary, details, viewActions);
 
     // ---------- Edit: the form ----------
     const formEl = h('form', 'profile-form');
     formEl.noValidate = true;
     formEl.method = 'post';
     formEl.hidden = true;
-    const email = field('profileEmail', 'Email', 'email', 'email');
-    const current = field('profileCurrentPassword', 'Current password', 'password', 'current-password');
-    const next = field('profileNewPassword', 'New password (optional)', 'password', 'new-password');
+    const fields = {
+      name: field('profileName', 'Name', 'text', 'name'),
+      email: field('profileEmail', 'Email', 'email', 'email'),
+      avatarUrl: field('profileAvatarUrl', 'Profile picture link (optional)', 'url', 'off'),
+      currentPassword: field('profileCurrentPassword', 'Current password', 'password', 'current-password'),
+      newPassword: field('profileNewPassword', 'New password (optional)', 'password', 'new-password'),
+    };
+    fields.avatarUrl.input.placeholder = 'https://example.com/me.jpg';
     const message = h('p', 'profile-error');
     message.setAttribute('role', 'alert');
     message.hidden = true;
@@ -92,18 +127,28 @@
     const cancel = button('btn btn-secondary', 'Cancel');
     const actions = h('div', 'profile-actions');
     actions.append(save, cancel);
-    formEl.append(email.wrap, current.wrap, next.wrap, message, actions);
+    formEl.append(...Object.values(fields).map((each) => each.wrap), message, actions);
 
-    popup.append(head, view, formEl);
-    trigger.setAttribute('aria-controls', popup.id);
-    trigger.after(popup);
+    const box = h('div', 'profile-box');
+    box.append(head, view, formEl);
+    dialog.append(box);
+    trigger.setAttribute('aria-controls', dialog.id);
+    trigger.after(dialog);
 
     // ---------- Showing the account ----------
     const storedUser = () => window.Auth.getUser() || {};
 
-    function renderDetails() {
+    function render() {
+      const user = storedUser();
+      const name = String(user.name || '').trim();
+      paintAvatar(trigger, user);
+      paintAvatar(bigAvatar, user);
+      trigger.setAttribute('aria-label', name ? 'Account: ' + name : 'My account');
+      summaryName.textContent = name;
+      summaryName.hidden = !name;
+      summaryEmail.textContent = String(user.email || '');
       details.replaceChildren();
-      for (const row of L.accountRows(storedUser())) {
+      for (const row of L.accountRows(user)) {
         details.append(h('dt', null, row.label), h('dd', null, row.value));
       }
     }
@@ -111,21 +156,31 @@
     // Keeps the stored session in step with the server (the token stays the same).
     function remember(account) {
       if (!window.Auth.getToken()) return;
-      Auth.saveSession(Auth.getToken(), Object.assign({}, storedUser(), { id: account.id, email: account.email }));
-      const name = String(storedUser().name || '').trim();
-      const first = Array.from(name || account.email)[0];
-      trigger.textContent = first ? first.toUpperCase() : '?';
-      renderDetails();
+      const { id, email, name, avatarUrl } = account;
+      Auth.saveSession(Auth.getToken(), Object.assign({}, storedUser(), { id, email, name, avatarUrl }));
+      render();
+    }
+
+    // Shows what the server has now. If it cannot be reached, the stored details stay.
+    function refresh() {
+      const asked = version;
+      request({ method: 'GET' }).then(
+        (account) => {
+          // An answer asked for before a save would put the old details back.
+          if (asked === version) remember(account);
+        },
+        () => {}
+      );
     }
 
     // ---------- Switching between the two views ----------
     function clearPasswords() {
-      current.input.value = '';
-      next.input.value = '';
+      fields.currentPassword.input.value = '';
+      fields.newPassword.input.value = '';
     }
 
     function showErrors(problems) {
-      for (const [key, target] of [['email', email], ['currentPassword', current], ['newPassword', next]]) {
+      for (const [key, target] of Object.entries(fields)) {
         const text = problems[key] || '';
         target.error.textContent = text;
         target.error.hidden = !text;
@@ -133,7 +188,7 @@
       }
       message.textContent = problems.form || '';
       message.hidden = !problems.form;
-      const bad = [email, current, next].find((target) => !target.error.hidden);
+      const bad = Object.values(fields).find((target) => !target.error.hidden);
       if (bad) bad.input.focus();
     }
 
@@ -147,46 +202,70 @@
     function showForm() {
       clearPasswords();
       showErrors({});
-      email.input.value = String(storedUser().email || '');
+      const user = storedUser();
+      original = { name: user.name || '', email: user.email || '', avatarUrl: user.avatarUrl || '' };
+      for (const key of Object.keys(original)) fields[key].input.value = original[key];
       view.hidden = true;
       formEl.hidden = false;
-      email.input.focus();
+      fields.name.input.focus();
     }
 
     // ---------- Open and close ----------
     function open() {
       showView();
-      renderDetails();
-      popup.hidden = false;
+      render();
+      dialog.showModal();
+      document.documentElement.classList.add('profile-open');
       trigger.setAttribute('aria-expanded', 'true');
       edit.focus();
-      // Show what the server has now. If it cannot be reached, the stored details stay.
-      request({ method: 'GET' }).then(remember, () => {});
+      refresh();
     }
 
-    function shut(returnFocus) {
+    // Runs however the dialog was closed: Escape, the backdrop or the X.
+    dialog.addEventListener('close', () => {
       clearPasswords();
-      popup.hidden = true;
+      const toasts = dialog.querySelector('.toast-region');
+      if (toasts) document.body.appendChild(toasts);
+      document.documentElement.classList.remove('profile-open');
       trigger.setAttribute('aria-expanded', 'false');
-      if (returnFocus) trigger.focus();
+      trigger.focus();
+    });
+
+    // A modal dialog covers the page, so a toast has to sit inside it to be seen.
+    function notify(text, type) {
+      const toast = Shell.toast(text, type);
+      if (dialog.open) dialog.appendChild(toast.parentNode);
     }
 
-    trigger.addEventListener('click', () => (popup.hidden ? open() : shut(true)));
-    close.addEventListener('click', () => shut(true));
-    document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !popup.hidden) {
+    trigger.addEventListener('click', open);
+    close.addEventListener('click', () => dialog.close());
+    // A click on the dimmed backdrop lands on the dialog itself. The press must start there too,
+    // so that selecting text and letting go outside does not close it.
+    let pressedBackdrop = false;
+    dialog.addEventListener('pointerdown', (event) => {
+      pressedBackdrop = event.target === dialog;
+    });
+    dialog.addEventListener('click', (event) => {
+      if (pressedBackdrop && event.target === dialog) dialog.close();
+    });
+    // Tab and Shift+Tab wrap around inside the dialog.
+    dialog.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const focusable = Array.from(dialog.querySelectorAll('button, input')).filter(
+        (node) => !node.disabled && node.offsetParent !== null
+      );
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
-        shut(true);
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     });
-    document.addEventListener('click', (event) => {
-      if (popup.hidden || popup.contains(event.target) || trigger.contains(event.target)) return;
-      // Focus goes back to the profile button, unless the click was on another control: taking
-      // the cursor away from a field someone just clicked would be wrong.
-      const control = event.target.closest && event.target.closest('a[href], button, input, select, textarea, summary, label');
-      shut(!control);
-    });
     edit.addEventListener('click', showForm);
+    logout.addEventListener('click', () => window.Auth.logout());
     cancel.addEventListener('click', () => {
       showView();
       edit.focus();
@@ -196,14 +275,14 @@
     formEl.addEventListener('submit', async (event) => {
       event.preventDefault();
       if (busy) return;
-      const typed = { email: email.input.value, currentPassword: current.input.value, newPassword: next.input.value };
-      const before = storedUser().email;
-      const problems = L.validate(typed, before);
+      const typed = {};
+      for (const [key, target] of Object.entries(fields)) typed[key] = target.input.value;
+      const problems = L.validate(typed, original);
       if (Object.keys(problems).length > 0) {
         showErrors(problems);
         return;
       }
-      const patch = L.buildPatch(typed, before);
+      const patch = L.buildPatch(typed, original);
       clearPasswords();
       showErrors({});
 
@@ -216,23 +295,28 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(patch),
         });
+        version += 1;
         remember(account);
-        Shell.toast(L.successText(patch), 'success');
-        if (!popup.hidden) {
+        if (dialog.open) {
           showView();
           edit.focus();
         }
+        notify(L.successText(patch), 'success');
       } catch (error) {
         const problem = L.describeError(error.status || 0, error.serverMessage);
         showErrors({ [problem.field]: problem.text });
-        // Closed while saving: the message would not be seen inside the pop-up.
-        if (popup.hidden) Shell.toast(problem.text, 'error');
+        // Closed while saving: the message would not be seen inside the dialog.
+        if (!dialog.open) notify(problem.text, 'error');
       } finally {
         busy = false;
         save.disabled = false;
         save.textContent = 'Save';
       }
     });
+
+    // The picture is not part of the login answer, so it is fetched once when the page opens.
+    render();
+    refresh();
   }
 
   // Registered after shell.js's handler (this file loads later), so the button already exists.
