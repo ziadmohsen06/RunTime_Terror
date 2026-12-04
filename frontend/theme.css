@@ -573,6 +573,8 @@ html.profile-open { overflow: hidden; }
   font-variant-numeric: tabular-nums;
 }
 
+.count-badge[hidden] { display: none; }
+
 /* ---------- Forms ---------- */
 .form-grid {
   display: grid;
