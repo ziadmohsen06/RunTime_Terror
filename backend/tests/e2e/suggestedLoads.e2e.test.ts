@@ -75,8 +75,9 @@ describe('Suggested loads API (E2E)', () => {
     const l1 = await api.post('/laundry/loads').send({ itemIds: [washing] });
     const l2 = await api.post('/laundry/loads').send({ itemIds: [ironing] });
     await api.post('/laundry/loads').send({ itemIds: [inLaundry] });
-    await api.post(`/laundry/loads/${l1.body.id}/advance`); // washing
-    for (let i = 0; i < 3; i++) await api.post(`/laundry/loads/${l2.body.id}/advance`); // done: linen is now in ironing
+    // One machine: finish load 2 first (linen is then in ironing), then start load 1 (washing).
+    for (let i = 0; i < 3; i++) await api.post(`/laundry/loads/${l2.body.id}/advance`);
+    await api.post(`/laundry/loads/${l1.body.id}/advance`);
     const statuses = (await api.get('/items')).body.map((i: { status: string }) => i.status);
     expect(statuses).toEqual(expect.arrayContaining(['clean', 'washing', 'ironing', 'in_laundry', 'dirty']));
     expect(idsOf((await suggested()).body)).toEqual([dirtyOne]);

@@ -302,12 +302,12 @@ describe('closet card layout', () => {
     expect(block('.card')).toContain('margin-bottom: 20px');
   });
 
-  it('is a wrapping flex row with one 16px gap', () => {
+  it('is a grid of equal columns that fill the row, with one 16px gap', () => {
     const grid = block('.card-grid.item-grid');
-    expect(grid).toContain('display: flex');
-    expect(grid).toContain('flex-wrap: wrap');
+    expect(grid).toContain('display: grid');
+    expect(grid).toContain('grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr))');
     expect(grid).toContain('gap: 16px');
-    expect(grid).not.toContain('grid-template-columns');
+    expect(grid).not.toContain('flex-wrap');
   });
 
   it('gives every card the same fixed height, at every screen size, with room for the 112px photo', () => {
@@ -329,28 +329,16 @@ describe('closet card layout', () => {
 
   it('shows the full name and each full detail line on hover, set as a property (not HTML)', () => {
     const js = read('items.js');
-    expect(js).toMatch(/const name = h\('h3', null, item\.name\);\s*name\.title = item\.name;/);
-    expect(js).toMatch(/const line = h\('p', className, text\);\s*line\.title = text;/);
+    expect(js).toMatch(/const name = h\('h3', null, cap\(item\.name\)\);\s*name\.title = cap\(item\.name\);/);
+    expect(js).toMatch(/line\.title = text;/);
     expect(js).toMatch(/detail\('muted', item\.category \+ ' · ' \+ item\.color\),\s*detail\(null, 'Season: ' \+ item\.season\),\s*detail\(null, 'Fabric: ' \+ item\.fabric\)/);
   });
 
-  it('gives a card whose photo shows a third of the row, but never more than 340px', () => {
-    expect(block('.card-grid.item-grid')).toContain('--photo-card-max: 340px');
-    expect(block('.item-grid > .card.has-photo')).toContain('flex: 0 0 min(var(--photo-card-max), calc((100% - 32px) / 3))');
-  });
-
-  it('makes a card without a (working) photo as wide as its text, at least 260px, never wider than a photo card', () => {
-    const compact = block('.item-grid > .card:not(.has-photo)');
-    expect(compact).toContain('flex: 0 0 auto');
-    expect(compact).toContain('width: max-content');
-    // The floor is capped by the max, so it can never be larger than it.
-    expect(compact).toContain('min-width: min(260px, calc((100% - 32px) / 3))');
-    expect(compact).toContain('max-width: min(var(--photo-card-max), calc((100% - 32px) / 3))');
-  });
-
-  it('uses halves below 1100px and the full width on phones', () => {
-    expect(theme).toMatch(/@media \(max-width: 1100px\) \{[^@]*\.item-grid > \.card\.has-photo \{ flex-basis: min\(var\(--photo-card-max\), calc\(\(100% - 16px\) \/ 2\)\); \}[^@]*\.item-grid > \.card:not\(\.has-photo\) \{\s*min-width: min\(260px, calc\(\(100% - 16px\) \/ 2\)\);\s*max-width: min\(var\(--photo-card-max\), calc\(\(100% - 16px\) \/ 2\)\);\s*\}/);
-    expect(theme).toMatch(/@media \(max-width: 640px\) \{[^@]*\.item-grid > \.card\.has-photo \{ flex-basis: 100%; \}[^@]*\.item-grid > \.card:not\(\.has-photo\) \{ width: 100%; max-width: 100%; \}/);
+  it('lets the grid size the cards: no fixed photo-card widths, and one column on phones', () => {
+    expect(block('.card-grid.item-grid')).not.toContain('--photo-card-max');
+    expect(theme).not.toContain('.item-grid > .card.has-photo { flex-basis');
+    // minmax(min(300px, 100%), 1fr) never asks for more than the row, so phones get one column.
+    expect(block('.card-grid.item-grid')).toContain('min(300px, 100%)');
   });
 
   it('never spans or stretches a card across grid columns', () => {
@@ -574,16 +562,21 @@ describe('closet list behaviour (round 9)', () => {
 
   it('explains an empty list: an empty closet (focus the name field) or no match (clear filters)', () => {
     const empty = fn('function showEmpty()');
-    expect(empty).toMatch(/if \(!L\.filtersActive\(currentFilters\(\)\)\) \{\s*box\.appendChild\(h\('p', null, 'Your closet is empty\. Add your first item above\.'\)\);/);
+    expect(empty).toContain('const filtered = L.filtersActive(currentFilters());');
+    expect(empty).toMatch(/if \(!filtered\) \{\s*box\.appendChild\(h\('p', null, 'Your closet is empty\. Add your first item above\.'\)\);/);
     expect(empty).toContain("add.addEventListener('click', () => el.name.focus());");
     expect(empty).toContain("box.appendChild(h('p', null, 'No items match these filters.'));");
-    expect(empty).toContain("clear.addEventListener('click', clearAllFilters);");
+    // The way out of "no match" is the Clear filters button of the filter row.
+    expect(html).toContain('id="clearFilters"');
+    expect(js).toContain("byId('clearFilters').addEventListener('click', clearAllFilters)");
     expect(empty).not.toMatch(/innerHTML/);
   });
 
   it('has a name search above the filters that narrows the list as you type', () => {
     expect(html).toMatch(/<label for="searchName">Search by name<\/label>\s*<input id="searchName" type="search"/);
-    expect(html.indexOf('id="searchName"')).toBeLessThan(html.indexOf('class="form-grid filters"'));
+    // The search is the first field of the filter row.
+    expect(html.indexOf('id="searchName"')).toBeGreaterThan(html.indexOf('class="form-grid filters"'));
+    expect(html.indexOf('id="searchName"')).toBeLessThan(html.indexOf('id="filterCategory"'));
     expect(fn('function visibleItems()')).toContain('L.matchesFilters(i, { status: state.status, search })');
   });
 
