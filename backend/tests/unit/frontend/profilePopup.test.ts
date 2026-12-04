@@ -17,11 +17,15 @@ function loadLogic() {
 }
 
 const form = (changes: object = {}) => ({
+  name: 'Sara',
   email: 'sara@example.com',
+  avatarUrl: '',
   currentPassword: 'secret123',
   newPassword: '',
   ...changes,
 });
+// What the account held when the form was opened.
+const saved = { name: 'Sara', email: 'sara@example.com', avatarUrl: null };
 
 describe('ProfileLogic.accountRows', () => {
   const logic = loadLogic();
@@ -37,20 +41,35 @@ describe('ProfileLogic.accountRows', () => {
   });
 });
 
+describe('ProfileLogic.safeAvatarUrl', () => {
+  const logic = loadLogic();
+
+  it('accepts http and https addresses', () => {
+    expect(logic.safeAvatarUrl(' https://x.test/me.png ')).toBe('https://x.test/me.png');
+    expect(logic.safeAvatarUrl('http://x.test/me.png')).toBe('http://x.test/me.png');
+  });
+
+  it.each([null, undefined, '', 'javascript:alert(1)', 'data:image/png;base64,AA', 'file:///a.png', '//x.test/a.png', 'http:x.test', 'nope', 'https://x.test/' + 'a'.repeat(2048)])(
+    'refuses %p',
+    (value) => {
+      expect(logic.safeAvatarUrl(value)).toBeNull();
+    }
+  );
+});
+
 describe('ProfileLogic.validate', () => {
   const logic = loadLogic();
-  const check = (changes: object) => plain(logic.validate(form(changes), 'sara@example.com'));
+  const check = (changes: object) => plain(logic.validate(form(changes), saved));
 
-  it('accepts a new email, a new password, or both', () => {
+  it('accepts a change to any one of the fields', () => {
+    expect(check({ name: 'Sara Ali' })).toEqual({});
     expect(check({ email: 'new@example.com' })).toEqual({});
+    expect(check({ avatarUrl: 'https://x.test/me.png' })).toEqual({});
     expect(check({ newPassword: 'brand-new-pass' })).toEqual({});
-    expect(check({ email: 'new@example.com', newPassword: 'brand-new-pass' })).toEqual({});
   });
 
   it('asks for the current password', () => {
-    expect(check({ email: 'new@example.com', currentPassword: '' })).toEqual({
-      currentPassword: 'Enter your current password.',
-    });
+    expect(check({ name: 'New', currentPassword: '' })).toEqual({ currentPassword: 'Enter your current password.' });
   });
 
   it.each(['', '   ', 'nope', 'a@b'])('asks for a real email instead of "%s"', (email) => {
@@ -61,19 +80,43 @@ describe('ProfileLogic.validate', () => {
     expect(check({ newPassword: 'short' })).toEqual({ newPassword: 'Use at least 8 characters.' });
   });
 
-  it('says so when nothing was changed (a different letter case is not a change)', () => {
-    expect(check({})).toEqual({ form: 'Change your email or enter a new password first.' });
-    expect(check({ email: ' SARA@example.com ' })).toEqual({ form: 'Change your email or enter a new password first.' });
+  it.each(['javascript:alert(1)', 'data:text/html,hi', 'file:///a.png', 'x.test/a.png'])('refuses the picture link "%s"', (avatarUrl) => {
+    expect(check({ avatarUrl })).toEqual({ avatarUrl: 'Enter a link that starts with http:// or https://.' });
+  });
+
+  it('refuses a picture link over 2048 characters', () => {
+    expect(check({ avatarUrl: 'https://x.test/' + 'a'.repeat(2048) })).toEqual({
+      avatarUrl: 'The picture link can be at most 2048 characters.',
+    });
+  });
+
+  it('says so when nothing was changed (spaces and the email letter case are not changes)', () => {
+    const nothing = { form: 'Change something first.' };
+    expect(check({})).toEqual(nothing);
+    expect(check({ email: ' SARA@example.com ', name: ' Sara ', avatarUrl: '  ' })).toEqual(nothing);
   });
 });
 
 describe('ProfileLogic.buildPatch', () => {
   const logic = loadLogic();
-  const build = (changes: object) => plain(logic.buildPatch(form(changes), 'sara@example.com'));
+  const build = (changes: object, current: object = saved) => plain(logic.buildPatch(form(changes), current));
 
-  it('sends only what changed, with the current password', () => {
+  it('sends only what changed, trimmed, with the current password', () => {
     expect(build({ email: ' new@example.com ' })).toEqual({ currentPassword: 'secret123', email: 'new@example.com' });
+    expect(build({ name: ' Sara Ali ', avatarUrl: ' https://x.test/me.png ' })).toEqual({
+      currentPassword: 'secret123',
+      name: 'Sara Ali',
+      avatarUrl: 'https://x.test/me.png',
+    });
     expect(build({ newPassword: ' spaces stay ' })).toEqual({ currentPassword: 'secret123', newPassword: ' spaces stay ' });
+  });
+
+  it('sends an empty string to remove the name or the picture', () => {
+    expect(build({ name: '', avatarUrl: '' }, { ...saved, avatarUrl: 'https://x.test/me.png' })).toEqual({
+      currentPassword: 'secret123',
+      name: '',
+      avatarUrl: '',
+    });
   });
 });
 
@@ -89,6 +132,13 @@ describe('ProfileLogic.describeError', () => {
       field: 'newPassword',
       text: 'Password must be at least 8 characters.',
     });
+    expect(describeError(400, 'Enter a link that starts with http:// or https://')).toEqual({
+      field: 'avatarUrl',
+      text: 'Enter a link that starts with http:// or https://.',
+    });
+    expect(describeError(400, 'The picture link can be at most 2048 characters').field).toBe('avatarUrl');
+    expect(describeError(400, 'Name must be text').field).toBe('name');
+    expect(describeError(400, 'Provide something to change').field).toBe('form');
     expect(describeError(400, 'Current password is required')).toEqual({
       field: 'currentPassword',
       text: 'Current password is required.',
@@ -111,6 +161,8 @@ describe('ProfileLogic.successText', () => {
     expect(logic.successText({ email: 'a@b.co' })).toBe('Your email was updated.');
     expect(logic.successText({ newPassword: 'x' })).toBe('Your password was changed.');
     expect(logic.successText({ email: 'a@b.co', newPassword: 'x' })).toBe('Your email and password were updated.');
+    expect(logic.successText({ name: 'A' })).toBe('Your account was updated.');
+    expect(logic.successText({ avatarUrl: '', email: 'a@b.co' })).toBe('Your account was updated.');
   });
 });
 
@@ -133,22 +185,46 @@ describe('profile pop-up wiring', () => {
     }
   });
 
-  it('is a labelled dialog with a close button, an Edit button and a form with Save and Cancel', () => {
-    expect(js).toContain("popup.setAttribute('role', 'dialog');");
-    expect(js).toContain("popup.setAttribute('aria-labelledby', title.id);");
+  it('is a labelled modal dialog with a close button, Edit, Log out and a form with Save and Cancel', () => {
+    expect(js).toContain("h('dialog', 'profile-dialog')");
+    expect(js).toContain("dialog.setAttribute('role', 'dialog');");
+    expect(js).toContain("dialog.setAttribute('aria-modal', 'true');");
+    expect(js).toContain("dialog.setAttribute('aria-labelledby', title.id);");
     expect(js).toContain("close.setAttribute('aria-label', 'Close');");
-    for (const label of ["'Edit'", "'Save'", "'Cancel'", "'Current password'", "'New password (optional)'", "'Email'"]) {
+    expect(js).toContain('dialog.showModal();');
+    for (const label of ["'Edit'", "'Log out'", "'Save'", "'Cancel'", "'Name'", "'Email'", "'Profile picture link (optional)'", "'Current password'", "'New password (optional)'"]) {
       expect(js).toContain(label);
     }
+    expect(js).toContain('window.Auth.logout()');
+    expect(js).not.toMatch(/Member since/i);
   });
 
-  it('closes with Escape, a click outside and the close button, and moves focus', () => {
-    expect(js).toMatch(/event\.key === 'Escape'/);
-    expect(js).toMatch(/document\.addEventListener\('click'/);
+  it('closes with Escape, the backdrop and the X, keeps focus inside and gives it back to the button', () => {
+    expect(js).toMatch(/dialog\.addEventListener\('close'/); // Escape closes a modal dialog on its own
+    expect(js).toMatch(/event\.target === dialog/); // a click on the backdrop
     expect(js).toMatch(/close\.addEventListener\('click'/);
+    expect(js).toMatch(/event\.key !== 'Tab'/);
     expect(js).toMatch(/trigger\.focus\(\)/);
     expect(js).toContain("trigger.setAttribute('aria-expanded', 'true');");
     expect(js).toContain("trigger.setAttribute('aria-expanded', 'false');");
+  });
+
+  it('stops the page behind from scrolling, in the middle of a dimmed screen', () => {
+    expect(js).toContain("document.documentElement.classList.add('profile-open');");
+    expect(js).toContain("document.documentElement.classList.remove('profile-open');");
+    expect(theme).toMatch(/html\.profile-open \{ overflow: hidden; \}/);
+    expect(theme).toMatch(/\.profile-dialog \{[^}]*width: min\(480px, 92vw\);/);
+    expect(theme).toMatch(/\.profile-dialog::backdrop \{/);
+    expect(theme).not.toMatch(/\.profile-popup/);
+  });
+
+  it('shows the same picture or first letter on both avatars, and keeps the letter if the picture fails', () => {
+    expect(js).toContain('Shell.initialOf(user)');
+    expect(js).toContain('L.safeAvatarUrl(user.avatarUrl)');
+    expect(js).toMatch(/image\.src = url;/);
+    expect(js).toMatch(/image\.naturalWidth === 0/);
+    expect(js).toMatch(/paintAvatar\(trigger, user\);\s*paintAvatar\(bigAvatar, user\);/);
+    expect(theme).toMatch(/\.profile-avatar-large \{[^}]*width: 88px;[^}]*height: 88px;/);
   });
 
   it('talks to /auth/me through authFetch, with the password only in the request body', () => {
@@ -163,8 +239,15 @@ describe('profile pop-up wiring', () => {
     expect(js).not.toMatch(/\.name = /); // unnamed inputs can never end up in a URL
   });
 
+  it('does not let an older answer from the server overwrite a newer save', () => {
+    expect(js).toMatch(/if \(asked === version\) remember\(account\);/);
+    expect(js).toMatch(/version \+= 1;/);
+  });
+
   it('empties both password fields as soon as they are read, and again on close', () => {
-    expect(js).toMatch(/function clearPasswords\(\) \{\s*current\.input\.value = '';\s*next\.input\.value = '';\s*\}/);
+    expect(js).toMatch(
+      /function clearPasswords\(\) \{\s*fields\.currentPassword\.input\.value = '';\s*fields\.newPassword\.input\.value = '';\s*\}/
+    );
     expect(js.match(/clearPasswords\(\)/g)!.length).toBeGreaterThanOrEqual(3);
   });
 
@@ -177,8 +260,7 @@ describe('profile pop-up wiring', () => {
 
   it('uses theme colors only', () => {
     const css = theme.slice(theme.indexOf('/* ---------- Profile'), theme.indexOf('/* Shown only when JavaScript is off'));
-    expect(css).toMatch(/\.profile-popup \{[^}]*position: absolute;/);
-    expect(css).toMatch(/\.profile-popup\[hidden\][^{]*\{ display: none; \}|\.profile-popup \[hidden\][^{]*\{ display: none; \}/);
+    expect(css).toMatch(/\.profile-dialog \[hidden\] \{ display: none; \}/);
     expect(css).not.toMatch(/#[0-9a-f]{3,8}\b/i);
     expect(js).not.toMatch(/#[0-9a-f]{3,8}\b/i);
   });
