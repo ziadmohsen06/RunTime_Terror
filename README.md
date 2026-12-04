@@ -51,13 +51,15 @@ server as the API, so one command runs everything and open http://localhost:3000
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
 | `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
-| `recurring.html` | Recurring tasks | Weekly tasks, this week's occurrences and reminders. |
+| `recurring.html` | Recurring tasks | Add a weekly task; tabs for this week, reminders (with the unread count) and your weekly tasks. |
 
 `index.html` only redirects to `items.html`, so old links keep working.
 
-**Account pop-up.** The round button at the top right of every logged-in page shows who is signed
-in and lets you change your email or password (`profile-logic.js`, `profile.js`; load both after
-`shell.js` on a new page).
+**Account dialog.** The round button at the top right of every logged-in page shows your picture,
+or the first letter of your name. It opens a centred dialog with your details, Log out, and a form
+to change your name, email, picture link or password (`profile-logic.js`, `profile.js`; load both
+after `shell.js` on a new page). The picture is loaded by your browser straight from the link you
+give. On an https site, browsers may upgrade or block an http picture.
 
 **Design system.** Every page uses `theme.css` (calm teal, light and dark, all colors as CSS
 variables) and `shell.js` (sidebar, theme toggle, `Shell.toast` and `Shell.statusChip`). Pages
@@ -82,7 +84,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 66 suites and 1,128 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 68 suites and 1,201 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -130,8 +132,8 @@ back to the login page when the token is missing or expired.
 | --- | --- | --- |
 | `POST /auth/register` | `{ "email": "a@b.com", "password": "at least 8 characters", "name": "optional" }` | 201 and `{ id, name, email }`; 400 for a bad email or a short password; 409 if the email is taken |
 | `POST /auth/login` | `{ email, password }` | 200 and `{ token, user }`; 401 for a wrong password or an unknown email (same message for both) |
-| `GET /auth/me` (token) | — | 200 and `{ id, email }` |
-| `PATCH /auth/me` (token) | `{ "currentPassword": "...", "email": "optional", "newPassword": "optional" }` | 200 and `{ id, email }`; 400 for a bad email, a short new password or nothing to change; 403 for a wrong current password; 409 if another user has the email; 429 after 5 wrong passwords in 15 minutes |
+| `GET /auth/me` (token) | — | 200 and `{ id, email, name, avatarUrl }` (`avatarUrl` is null when not set) |
+| `PATCH /auth/me` (token) | `{ "currentPassword": "...", "name", "email", "newPassword", "avatarUrl" }` (all but the first optional) | 200 and `{ id, email, name, avatarUrl }`; 400 for a bad email, a short new password, a bad picture link or nothing to change; 403 for a wrong current password; 409 if another user has the email; 429 after 5 wrong passwords in 15 minutes |
 
 Every other route needs the token: a missing, invalid, tampered or expired token gets 401.
 `/auth/register`, `/auth/login`, `/health` and the static pages are public.
@@ -157,7 +159,11 @@ the email, so you stay logged in after changing your email. A wrong current pass
   have accounts.
 - The token algorithm is pinned (HS256). A changed payload, a different secret or an expired token
   is rejected.
-- The `users` table has `id`, `name`, `email` (unique) and `password_hash`. `initUserSchema` creates it.
+- The `users` table has `id`, `name`, `email` (unique), `password_hash` and `avatar_url`. `initUserSchema`
+  creates it.
+- Every account change needs the current password, including name and picture.
+- A picture link must be a full http or https address of at most 2048 characters; `""` or `null`
+  removes it. The `users.avatar_url` column is added to an existing database at start-up.
 - A changed email or password follows the same rules as registration. The wrong-password count is
   kept in memory, so it is forgotten when the server restarts.
 

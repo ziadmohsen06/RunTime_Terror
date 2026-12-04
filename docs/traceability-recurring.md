@@ -14,6 +14,7 @@ Short names used below:
 - **SQLITE** = `tests/unit/SqliteRecurringPersistence.test.ts`
 - **AUTH** = `tests/e2e/auth.e2e.test.ts`
 - **PAGES** = `tests/unit/frontend/pages.test.ts`
+- **TABS** = `tests/unit/frontend/recurringPage.test.ts`
 
 ## Stories
 
@@ -33,6 +34,7 @@ Short names used below:
 | US-R12 | derived | As a user, I want to be asked to log in, so that nobody else can use my account. |
 | US-R13 | derived | As a user, I want clear messages when something is wrong (empty title, unknown day, duplicate task) so that I can fix it. |
 | US-R14 | derived | As a user, I want a page where I can do all of this in light or dark mode. |
+| US-R15 | derived | As a user, I want this week, reminders and my weekly tasks on separate tabs, with the unread count on the Reminders tab, so that I see one list at a time. |
 
 ## Story to test
 
@@ -94,6 +96,11 @@ Short names used below:
 | US-R13 | SVC | rejects an empty title / rejects a title longer than 100 characters / rejects an invalid day / rejects an invalid period key |
 | US-R14 | PAGES | `recurring.html` loads the auth client in its head; calls the API through authFetch, never plain fetch; links to the ironing page |
 | US-R14 | manual | Browser run (headless Edge, light and dark): see the PR description for the checklist |
+| US-R15 | TABS | has a labelled tablist of three tabs under the add form, with "This week" selected |
+| US-R15 | TABS | has one tabpanel per tab, only the first one visible |
+| US-R15 | TABS | from %s the %s key goes to %s |
+| US-R15 | TABS | shows the number on the tab, and hides it at 0 |
+| US-R15 | TABS | shows only the selected panel, with one tab in the tab order, and keeps the choice in memory only |
 
 ## Notes
 
