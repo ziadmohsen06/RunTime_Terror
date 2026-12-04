@@ -1,5 +1,5 @@
-// Wear Log page rules that need no browser: the request body, the history filter, labels
-// and error messages. wear-log.js uses these; the unit tests run this file on its own.
+// Wear Log page rules that need no browser: the request body, the history filter and day rows,
+// labels and error messages. wear-log.js uses these; the unit tests run this file on its own.
 // The server is always the authority. These rules only decide what the page shows and sends.
 (function () {
   const HISTORY_FILTERS = [
@@ -38,9 +38,47 @@
     return logs.slice();
   }
 
-  // namesById: Map of item id -> item name. An item deleted after it was worn keeps its log.
-  function describeLog(log, namesById) {
-    return { wornOn: log.wornOn, names: log.itemIds.map((id) => namesById.get(id) || 'Removed item') };
+  // One row per day for the history, newest first. Logs of the same day are merged and an item is
+  // listed once. An item deleted after it was worn keeps its place in the log.
+  function groupByDay(logs, items) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const idsByDate = new Map();
+    for (const log of logs) {
+      const ids = idsByDate.get(log.wornOn) || new Set();
+      for (const id of log.itemIds) ids.add(id);
+      idsByDate.set(log.wornOn, ids);
+    }
+    const describe = (id) => {
+      const item = byId.get(id);
+      if (!item) return { name: 'Removed item', detail: '' };
+      return { name: item.name, detail: [item.category, item.color].filter(Boolean).join(' · ') };
+    };
+    return Array.from(idsByDate.keys())
+      .sort()
+      .reverse()
+      .map((date) => ({ date, items: Array.from(idsByDate.get(date), describe) }));
+  }
+
+  const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // '2026-12-04' -> 'Fri 4 Dec'. Read and written as UTC, so the visitor's time zone never moves the day.
+  function dayLabel(isoDate) {
+    const date = new Date(isoDate + 'T00:00:00Z');
+    return WEEKDAYS[date.getUTCDay()] + ' ' + date.getUTCDate() + ' ' + MONTHS[date.getUTCMonth()];
+  }
+
+  const PREVIEW_COUNT = 3;
+
+  // The one-line summary of a closed day. The page also cuts it with CSS when the row is narrow.
+  function previewText(names) {
+    const text = names.slice(0, PREVIEW_COUNT).join(', ');
+    return names.length > PREVIEW_COUNT ? text + '…' : text;
+  }
+
+  // choices: Map of date -> open, for the days the person opened or closed themselves.
+  function isDayOpen(date, newestDate, choices) {
+    return choices.has(date) ? choices.get(date) : date === newestDate;
   }
 
   function timesLabel(count) {
@@ -79,7 +117,10 @@
     canSubmit,
     submitLabel,
     filterHistory,
-    describeLog,
+    groupByDay,
+    dayLabel,
+    previewText,
+    isDayOpen,
     timesLabel,
     describeError,
   };

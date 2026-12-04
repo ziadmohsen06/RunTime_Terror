@@ -23,6 +23,9 @@
   // Everything shown comes from the server, apart from the form and the history filter.
   const data = { items: [], outfits: [], logs: [], stats: null };
   const view = { mode: 'items', filter: 'all', busy: false };
+  // History days the person opened or closed, kept across filter changes and reloads.
+  const openDays = new Map();
+  const SVG_NS = 'http://www.w3.org/2000/svg';
 
   // ---------- API ----------
   class ApiError extends Error {
@@ -190,22 +193,69 @@
     );
   }
 
+  // Points right; wear-log.css turns it to point down when its day is open.
+  function chevron() {
+    const icon = document.createElementNS(SVG_NS, 'svg');
+    const attributes = {
+      class: 'wear-chevron', viewBox: '0 0 24 24', width: '16', height: '16', fill: 'none',
+      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+    };
+    for (const [name, value] of Object.entries(attributes)) icon.setAttribute(name, value);
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', 'M9 6l6 6-6 6');
+    icon.appendChild(path);
+    return icon;
+  }
+
+  // One day: a button row (Enter and Space work as on any button) and the list it opens.
+  function dayRow(day, open) {
+    const row = h('li', 'wear-day');
+    const panel = h('ul', 'wear-day-items');
+    panel.id = 'wear-day-' + day.date;
+    panel.hidden = !open;
+    panel.append(
+      ...day.items.map((item) => {
+        const line = h('li');
+        line.append(h('span', 'wear-item-name', item.name), h('span', 'wear-item-detail', item.detail));
+        return line;
+      })
+    );
+
+    const toggle = h('button', 'wear-day-toggle');
+    toggle.type = 'button';
+    toggle.title = day.date;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.setAttribute('aria-controls', panel.id);
+    const count = h('span', 'count-badge wear-count', String(day.items.length));
+    count.appendChild(h('span', 'wear-sr', day.items.length === 1 ? ' item' : ' items'));
+    toggle.append(
+      chevron(),
+      h('span', 'wear-date', L.dayLabel(day.date)),
+      count,
+      h('span', 'wear-preview', L.previewText(day.items.map((item) => item.name)))
+    );
+    toggle.addEventListener('click', () => {
+      const next = panel.hidden;
+      openDays.set(day.date, next);
+      panel.hidden = !next;
+      toggle.setAttribute('aria-expanded', String(next));
+    });
+
+    row.append(toggle, panel);
+    return row;
+  }
+
   function renderHistory() {
     const logs = L.filterHistory(data.logs, view.filter, data.stats.weeklySummary);
     if (logs.length === 0) {
       el.history.replaceChildren(emptyRow(data.logs.length ? 'No wears in this period.' : 'Nothing logged yet.'));
       return;
     }
-    const names = new Map(data.items.map((item) => [item.id, item.name]));
+    // The most recent day of the whole history starts open, whichever filter is on.
+    const newest = data.logs.reduce((latest, log) => (log.wornOn > latest ? log.wornOn : latest), '');
     el.history.replaceChildren(
-      ...logs.map((log) => {
-        const entry = L.describeLog(log, names);
-        const row = h('li', 'list-row');
-        const chips = h('div', 'grow wear-names');
-        chips.append(...entry.names.map((name) => h('span', 'wear-name', name)));
-        row.append(h('span', 'wear-date', entry.wornOn), chips, h('span', 'count-badge wear-count', String(entry.names.length)));
-        return row;
-      })
+      ...L.groupByDay(logs, data.items).map((day) => dayRow(day, L.isDayOpen(day.date, newest, openDays)))
     );
   }
 

@@ -54,7 +54,6 @@
 .wear-count,
 .wear-date,
 .wear-figure { font-variant-numeric: tabular-nums; }
-.wear-date { color: var(--muted); font-size: 13px; min-width: 92px; }
 
 .wear-week {
   display: grid;
@@ -65,10 +64,57 @@
 .wear-figure-label { font-size: 12px; color: var(--muted); }
 .wear-range { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 
-.wear-names { display: flex; flex-wrap: wrap; gap: 6px; }
-.wear-name {
-  padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--nav-hover);
+/* History: one row per day. The row is a button; the day's items open underneath it. */
+.wear-day { border-bottom: 1.5px solid var(--border); }
+.wear-day:last-child { border-bottom: 0; }
+.wear-day-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: 400 14px var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms ease-out;
+}
+.wear-day-toggle:hover { background: var(--nav-hover); }
+.wear-chevron { flex: none; color: var(--muted); transition: transform 140ms ease-out; }
+.wear-day-toggle[aria-expanded="true"] .wear-chevron { transform: rotate(90deg); }
+.wear-date { flex: none; min-width: 86px; font-weight: 600; }
+.wear-day-toggle .count-badge { flex: none; }
+.wear-preview {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--muted);
   font-size: 13px;
 }
+/* Read by screen readers only: the badge says "3 items", not just "3". */
+.wear-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The items line up under the date (6px padding + 16px chevron + 10px gap). */
+.wear-day-items { list-style: none; margin: 0; padding: 0 6px 10px 32px; }
+.wear-day-items[hidden] { display: none; }
+.wear-day-items li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+  min-width: 0;
+}
+.wear-item-name { min-width: 0; overflow-wrap: anywhere; }
+.wear-item-detail { flex: none; max-width: 55%; color: var(--muted); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
