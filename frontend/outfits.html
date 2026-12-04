@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Outfits - Dolaby</title>
+
+  <link rel="stylesheet" href="theme.css">
+  <script src="auth.js"></script>
+  <script src="shell.js"></script>
+  <script src="outfits.js" defer></script>
+
+  <style>
+    /* Scoped to this page: sticky jump bar, suggestion cards, builder picker and saved list. */
+    html { scroll-padding-top: 64px; }
+    .jump { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0; margin: -8px 0 12px; }
+    .tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); max-width: 100%; overflow-x: auto; }
+    .tabs button { padding: 7px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: 600 14px var(--font-body); cursor: pointer; white-space: nowrap; transition: background-color 140ms ease-out, color 140ms ease-out; }
+    .tabs button:hover { background: var(--nav-hover); }
+    .tabs button[aria-current="true"] { background: var(--accent); color: var(--on-accent); }
+    section.card { scroll-margin-top: 64px; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+    .section-head h2 { margin: 0; }
+
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .filter-row + .filter-row { margin-top: 10px; }
+    .filter-row .chip-row { margin-bottom: 0; }
+    .filter-label { flex: 0 0 76px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .results-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); margin-top: 16px; }
+
+    .suggestion { display: flex; flex-direction: column; margin-bottom: 0; border-top: 3px solid var(--border); }
+    .suggestion.is-top { border-top-color: var(--accent); }
+    .suggestion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; flex-wrap: wrap; margin-bottom: 10px; }
+    .suggestion-head h3 { margin: 0; }
+    .weakest-badge { padding: 3px 10px; border-radius: 999px; background: var(--status-dirty-bg); color: var(--status-dirty-fg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .piece-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .piece { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .piece .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--nav-hover); }
+    .piece .name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+    .piece .meta { flex: none; font-size: 12px; color: var(--muted); }
+    .score-bars { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; padding-top: 12px; border-top: 1.5px solid var(--border); }
+    .score-bar { display: flex; flex-direction: column; gap: 4px; }
+    .score-bar .label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); }
+    .score-bar .track { background: var(--nav-hover); border-radius: 999px; height: 5px; overflow: hidden; }
+    .score-bar .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 200ms ease-out; }
+    .score-bar.is-weakest .label { color: var(--status-dirty-fg); font-weight: 600; }
+    .score-bar.is-weakest .fill { background: var(--status-dirty-fg); }
+    .suggestion-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+    .card-message:empty { display: none; }
+    .card-message.notice { margin: 10px 0 0; }
+
+    /* Each slot is a column, so the picker fills the row and stays short. */
+    #itemChoices { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px 16px; align-items: start; margin-bottom: 14px; }
+    .slot-group { margin: 0; }
+    .slot-group h3 { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; color: var(--text); margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1.5px solid var(--border); }
+    .slot-group h3 .count-badge { font-size: 13px; }
+    .slot-items { display: grid; grid-template-columns: 1fr; gap: 6px; }
+    .item-choice { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: 8px; cursor: pointer; transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+    .item-choice:hover { background: var(--nav-hover); }
+    .item-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft-bg); }
+    .item-choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .item-choice input { width: auto; flex: none; accent-color: var(--accent); }
+    .item-choice .grow { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+    .item-choice .name { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-weight: 600; }
+    .item-choice .meta { display: block; font-size: 12px; color: var(--muted); }
+    .card .form-note { margin: 6px 0 14px; }
+    .card .slot-empty { margin: 0; font-size: 13px; }
+    .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
+    .save-row .summary { color: var(--muted); font-size: 14px; }
+    .card .save-row #formMessage { margin: 0; }
+    #sec-build.flash { animation: flash 900ms ease-out; }
+    @keyframes flash { from { background: var(--accent-soft-bg); } to { background: var(--surface); } }
+    @media (prefers-reduced-motion: reduce) { #sec-build.flash { animation: none; } }
+
+    .saved-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+    .saved-grid .card { margin-bottom: 0; }
+    .saved-grid h3 { margin: 0; }
+    .saved-items { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    .saved-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .empty-state { grid-column: 1 / -1; padding: 20px 8px; text-align: center; }
+    .empty-state h3 { margin: 0 0 4px; }
+  </style>
+</head>
+
+<body>
+  <main class="main">
+    <header class="page-head">
+      <div>
+        <h1>Outfits</h1>
+        <p class="muted">Ranked suggestions, your own builder and saved looks on one page. Clean items only.</p>
+      </div>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="ironing.html">Go to ironing queue</a>
+      </div>
+    </header>
+
+    <div class="jump">
+      <nav class="tabs" aria-label="Jump to a section">
+        <button type="button" data-jump="sec-sug" aria-current="true">Suggestions</button>
+        <button type="button" data-jump="sec-build" aria-current="false">Build your own</button>
+        <button type="button" data-jump="sec-saved" aria-current="false">Saved</button>
+      </nav>
+    </div>
+
+    <section class="card static" id="sec-sug" aria-labelledby="sugTitle">
+      <div class="section-head">
+        <h2 id="sugTitle">Suggestions</h2>
+        <span class="muted">Ranked for <span id="contextLabel"></span></span>
+      </div>
+
+      <div class="filter-row">
+        <span class="filter-label" id="occasionLabel">Occasion</span>
+        <div class="chip-row" id="occasionChips" role="group" aria-labelledby="occasionLabel">
+          <button type="button" class="chip" data-occasion="casual" aria-pressed="false">Casual</button>
+          <button type="button" class="chip" data-occasion="work" aria-pressed="false">Work</button>
+          <button type="button" class="chip" data-occasion="formal" aria-pressed="false">Formal</button>
+          <button type="button" class="chip" data-occasion="sport" aria-pressed="false">Sport</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label" id="seasonLabel">Season</span>
+        <div class="chip-row" id="seasonChips" role="group" aria-labelledby="seasonLabel">
+          <button type="button" class="chip" data-season="spring" aria-pressed="false">Spring</button>
+          <button type="button" class="chip" data-season="summer" aria-pressed="false">Summer</button>
+          <button type="button" class="chip" data-season="autumn" aria-pressed="false">Autumn</button>
+          <button type="button" class="chip" data-season="winter" aria-pressed="false">Winter</button>
+        </div>
+      </div>
+      <p id="message" role="status" aria-live="polite"></p>
+
+      <div id="results" class="card-grid results-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="card static" id="sec-build" aria-labelledby="buildTitle">
+      <div class="section-head">
+        <h2 id="buildTitle">Build your own</h2>
+        <span class="muted">Occasion and season are optional tags.</span>
+      </div>
+
+      <form id="outfitForm">
+        <div class="form-grid">
+          <div>
+            <label for="outfitName">Outfit name *</label>
+            <input id="outfitName" type="text" required placeholder="e.g. Friday at work">
+          </div>
+          <div>
+            <label for="outfitOccasion">Occasion (optional)</label>
+            <select id="outfitOccasion">
+              <option value="">Any</option>
+              <option value="casual">Casual</option>
+              <option value="work">Work</option>
+              <option value="formal">Formal</option>
+              <option value="sport">Sport</option>
+            </select>
+          </div>
+          <div>
+            <label for="outfitSeason">Season (optional)</label>
+            <select id="outfitSeason">
+              <option value="">Any</option>
+              <option value="spring">Spring</option>
+              <option value="summer">Summer</option>
+              <option value="autumn">Autumn</option>
+              <option value="winter">Winter</option>
+            </select>
+          </div>
+        </div>
+
+        <p class="muted form-note">Only clean items can go into an outfit. Dirty or ironing items are left out here.</p>
+        <div id="itemChoices" aria-busy="true"></div>
+
+        <div class="save-row">
+          <button type="submit" class="btn" id="saveButton" disabled>Save outfit</button>
+          <span class="summary" id="pickSummary" aria-live="polite">Nothing picked yet</span>
+          <p id="formMessage" role="status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="card static" id="sec-saved" aria-labelledby="savedTitle">
+      <div class="section-head">
+        <h2 id="savedTitle">Saved outfits</h2>
+      </div>
+      <div id="savedOutfits" class="card-grid saved-grid"></div>
+    </section>
+  </main>
+</body>
+</html>

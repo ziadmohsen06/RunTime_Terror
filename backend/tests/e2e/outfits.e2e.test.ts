@@ -147,7 +147,7 @@ describe('Outfits API (E2E)', () => {
     expect((await memoryApi.get('/outfits')).body).toHaveLength(1);
   });
 
-  it.each(['/outfit-builder.html', '/outfit-suggestions.html'])('serves %s', async (page) => {
+  it.each(['/outfits.html', '/outfit-builder.html', '/outfit-suggestions.html'])('serves %s', async (page) => {
     const response = await request(app).get(page);
 
     expect(response.status).toBe(200);

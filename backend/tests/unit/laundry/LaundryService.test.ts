@@ -140,6 +140,29 @@ describe('LaundryService', () => {
       expect(await statusOf(a.id)).toBe(ItemStatus.WASHING);
     });
 
+    it('refuses to start a second load while another is washing or drying, and allows it once that one is done', async () => {
+      const a = await dirtyItem('white', 'cotton');
+      const b = await dirtyItem('white', 'cotton');
+      const first = await pendingLoad(a);
+      const second = await pendingLoad(b);
+      await service.advanceLoad(USER, first.id); // washing
+      await expect(service.advanceLoad(USER, second.id)).rejects.toBeInstanceOf(ConflictError);
+      await service.advanceLoad(USER, first.id); // drying still holds the machine
+      await expect(service.advanceLoad(USER, second.id)).rejects.toBeInstanceOf(ConflictError);
+      await service.advanceLoad(USER, first.id); // done
+      expect((await service.advanceLoad(USER, second.id)).stage).toBe(LoadStage.WASHING);
+    });
+
+    it('ignores another user\'s running load', async () => {
+      const mine = await dirtyItem('white', 'cotton');
+      const theirs = await addItem('white', 'cotton', 2);
+      await service.markDirty(2, theirs.id);
+      const theirLoad = await service.createLoad(2, [theirs.id]);
+      await service.advanceLoad(2, theirLoad.id);
+      const myLoad = await pendingLoad(mine);
+      expect((await service.advanceLoad(USER, myLoad.id)).stage).toBe(LoadStage.WASHING);
+    });
+
     it('WASHING -> DRYING puts the items in DRYING', async () => {
       const a = await dirtyItem('white', 'cotton');
       const load = await pendingLoad(a);

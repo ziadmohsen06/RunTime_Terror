@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Closet</title>
+  <title>Closet - Dolaby</title>
 
   <link rel="stylesheet" href="theme.css">
   <link rel="stylesheet" href="items.css">
@@ -17,13 +17,12 @@
   <main class="main">
     <h1>My Closet</h1>
     <p class="muted">Manage your clothes and keep track of their status.</p>
-    <p><a class="btn btn-secondary" href="ironing.html">Go to ironing queue</a></p>
 
     <section class="card static" aria-labelledby="formHeading">
       <h2 id="formHeading">Add a clothing item</h2>
 
       <form id="itemForm">
-        <div class="form-grid">
+        <div class="form-grid add-row">
           <div>
             <label for="name">Item name *</label>
             <input id="name" name="name" required placeholder="e.g. White T-shirt">
@@ -32,11 +31,13 @@
           <div>
             <label for="category">Category *</label>
             <select id="category" name="category" required>
-              <option value="">Choose category</option>
+              <option value="" disabled hidden selected>Choose category</option>
               <option value="Tops">Tops</option>
               <option value="Bottoms">Bottoms</option>
+              <option value="Dresses">Dresses</option>
               <option value="Jackets">Jackets</option>
               <option value="Shoes">Shoes</option>
+              <option value="Accessories">Accessories</option>
             </select>
           </div>
 
@@ -48,7 +49,7 @@
           <div>
             <label for="season">Season *</label>
             <select id="season" name="season" required>
-              <option value="">Choose season</option>
+              <option value="" disabled hidden selected>Choose season</option>
               <option value="Spring">Spring</option>
               <option value="Summer">Summer</option>
               <option value="Autumn">Autumn</option>
@@ -63,13 +64,14 @@
           </div>
 
           <div>
-            <label for="photoUrl">Photo URL (optional)</label>
-            <input id="photoUrl" name="photoUrl" type="url" placeholder="https://...">
+            <label for="photoUrl">Photo link (optional, https://)</label>
+            <input id="photoUrl" name="photoUrl" type="url" placeholder="https://example.com/photo.jpg" pattern="https://.*" title="Photo link must start with https://">
+            <div id="photoCheck" class="photo-check" aria-live="polite" hidden></div>
           </div>
-        </div>
 
-        <div class="form-actions">
-          <button type="submit" class="btn" id="addButton">Add Item</button>
+          <div class="add-submit">
+            <button type="submit" class="btn" id="addButton">Add Item</button>
+          </div>
         </div>
       </form>
 
@@ -78,8 +80,18 @@
 
     <section class="card static">
       <div class="section-head">
-        <h2>My items</h2>
-        <button type="button" class="btn btn-secondary" id="selectModeButton" aria-pressed="false">Edit</button>
+        <div class="title-group">
+          <h2>My items</h2>
+          <span id="itemCount" class="count-badge num" role="status" aria-live="polite" aria-label="Loading items...">…</span>
+        </div>
+        <div class="chip-row" id="statusFilters" aria-label="Filter items by status">
+          <button type="button" class="chip is-active" data-status="">All</button>
+          <button type="button" class="chip" data-status="clean">Clean</button>
+          <button type="button" class="chip" data-status="dirty">Dirty</button>
+          <button type="button" class="chip" data-status="in_laundry">Washing</button>
+          <button type="button" class="chip" data-status="ironing">Ironing</button>
+        </div>
+        <button type="button" class="btn btn-secondary" id="selectModeButton" aria-pressed="false" aria-label="Select items to delete">Select</button>
       </div>
 
       <div class="bulk-bar" id="bulkBar" hidden>
@@ -98,23 +110,22 @@
 
       <div id="bulkResult" role="status" aria-live="polite"></div>
 
-      <div class="chip-row" id="statusFilters" aria-label="Filter items by status">
-        <button type="button" class="chip is-active" data-status="">All</button>
-        <button type="button" class="chip" data-status="clean">Clean</button>
-        <button type="button" class="chip" data-status="dirty">Dirty</button>
-        <button type="button" class="chip" data-status="in_laundry">In laundry</button>
-        <button type="button" class="chip" data-status="ironing">Ironing</button>
-      </div>
-
       <div class="form-grid filters">
+        <div>
+          <label for="searchName">Search by name</label>
+          <input id="searchName" type="search" placeholder="e.g. shirt" autocomplete="off">
+        </div>
+
         <div>
           <label for="filterCategory">Category</label>
           <select id="filterCategory">
             <option value="">All categories</option>
             <option value="Tops">Tops</option>
             <option value="Bottoms">Bottoms</option>
+            <option value="Dresses">Dresses</option>
             <option value="Jackets">Jackets</option>
             <option value="Shoes">Shoes</option>
+            <option value="Accessories">Accessories</option>
           </select>
         </div>
 
@@ -131,22 +142,14 @@
             <option value="Summer">Summer</option>
             <option value="Autumn">Autumn</option>
             <option value="Winter">Winter</option>
-            <option value="All Season">All Season</option>
           </select>
+        </div>
+
+        <div class="filter-clear">
+          <button type="button" class="btn btn-secondary" id="clearFilters">Clear filters</button>
         </div>
       </div>
 
-      <div class="filter-actions">
-        <button type="button" class="btn" id="applyFilters">
-          Apply filters
-        </button>
-
-        <button type="button" class="btn btn-secondary" id="clearFilters">
-          Clear filters
-        </button>
-      </div>
-
-      <p id="itemCount" class="muted num mt" aria-live="polite">Loading items...</p>
       <div id="itemsList" class="card-grid item-grid"></div>
     </section>
   </main>
@@ -164,11 +167,13 @@
         <div>
           <label for="editCategory">Category *</label>
           <select id="editCategory" name="category" required>
-            <option value="">Choose category</option>
+            <option value="" disabled hidden selected>Choose category</option>
             <option value="Tops">Tops</option>
             <option value="Bottoms">Bottoms</option>
+            <option value="Dresses">Dresses</option>
             <option value="Jackets">Jackets</option>
             <option value="Shoes">Shoes</option>
+            <option value="Accessories">Accessories</option>
           </select>
         </div>
 
@@ -180,7 +185,7 @@
         <div>
           <label for="editSeason">Season *</label>
           <select id="editSeason" name="season" required>
-            <option value="">Choose season</option>
+            <option value="" disabled hidden selected>Choose season</option>
             <option value="Spring">Spring</option>
             <option value="Summer">Summer</option>
             <option value="Autumn">Autumn</option>
@@ -195,13 +200,21 @@
         </div>
 
         <div>
-          <label for="editPhotoUrl">Photo URL (optional)</label>
-          <input id="editPhotoUrl" name="photoUrl" type="url" placeholder="https://...">
+          <label for="editPhotoUrl">Photo link (optional, https://)</label>
+          <input id="editPhotoUrl" name="photoUrl" type="url" placeholder="https://example.com/photo.jpg" pattern="https://.*" title="Photo link must start with https://">
+          <div id="editPhotoCheck" class="photo-check" aria-live="polite" hidden></div>
         </div>
       </div>
 
-      <p id="editLockHint" class="muted" hidden>Color and fabric are locked while the item is in the laundry or the ironing queue.</p>
+      <p id="editLockHint" class="muted" hidden>Color and fabric are locked while the item is washing or in the ironing queue.</p>
       <p id="editMessage" role="alert" aria-live="polite"></p>
+      <div class="notice notice-error discard-bar" id="discardBar" role="alert" hidden>
+        <span>Discard your changes?</span>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="keepEditingButton">Keep editing</button>
+          <button type="button" class="btn" id="discardButton">Discard</button>
+        </div>
+      </div>
 
       <div class="form-actions">
         <button type="submit" class="btn" id="editSaveButton">Save changes</button>

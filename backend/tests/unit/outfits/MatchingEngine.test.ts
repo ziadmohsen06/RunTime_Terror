@@ -60,6 +60,42 @@ describe('MatchingEngine', () => {
     expect(engine.rank([first, second], context)[0].items).toBe(second);
   });
 
+  it('breaks equal totals by the strongest weakest rule', () => {
+    const lopsided = [makeItem({ id: 211 })];
+    const balanced = [makeItem({ id: 212 })];
+    const engine = new MatchingEngine([
+      new StubRule('a', new Map([[lopsided, 100], [balanced, 75]])),
+      new StubRule('b', new Map([[lopsided, 50], [balanced, 75]])),
+    ]);
+
+    const ranked = engine.rank([lopsided, balanced], context);
+
+    expect(ranked.map((outfit) => outfit.totalScore)).toEqual([150, 150]);
+    expect(ranked[0].items).toBe(balanced);
+  });
+
+  it('still ranks a higher total first even when its weakest rule is weaker', () => {
+    const higher = [makeItem({ id: 221 })];
+    const steadier = [makeItem({ id: 222 })];
+    const engine = new MatchingEngine([
+      new StubRule('a', new Map([[higher, 100], [steadier, 75]])),
+      new StubRule('b', new Map([[higher, 60], [steadier, 75]])),
+    ]);
+
+    expect(engine.rank([steadier, higher], context)[0].items).toBe(higher);
+  });
+
+  it('checks the weakest rule before the number of items', () => {
+    const small = [makeItem({ id: 231 })];
+    const large = [makeItem({ id: 232 }), makeItem({ id: 233 })];
+    const engine = new MatchingEngine([
+      new StubRule('a', new Map([[small, 60], [large, 90]])),
+      new StubRule('b', new Map([[small, 60], [large, 30]])),
+    ]);
+
+    expect(engine.rank([large, small], context)[0].items).toBe(small);
+  });
+
   it('prefers the more complete outfit when totals tie', () => {
     const small = [makeItem({ id: 201 })];
     const large = [makeItem({ id: 202 }), makeItem({ id: 203 })];

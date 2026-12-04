@@ -5,6 +5,25 @@ import { ConflictError } from '../../domain/errors/ConflictError';
 import { ItemReferenceCleaner } from './ItemReferenceCleaner';
 
 const REQUIRED_FIELDS = ['name', 'category', 'color', 'season', 'fabric'] as const;
+
+/**
+ * A photo link must be a full https address. Empty (or missing) means no photo, returned as null.
+ * Anything else (http, javascript:, data:, not a URL) is refused with a clear message.
+ */
+function checkPhotoUrl(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new ValidationError('Photo URL must be text');
+  const text = value.trim();
+  if (!text) return null;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    throw new ValidationError('Photo link must start with https://');
+  }
+  if (url.protocol !== 'https:') throw new ValidationError('Photo link must start with https://');
+  return text;
+}
 import { ItemStatus } from '../../domain/enums/ItemStatus';//added
 
 export class ItemService {
@@ -33,7 +52,8 @@ if (!data.season || !data.season.trim()) {
 if (!data.fabric || !data.fabric.trim()) {
   throw new ValidationError('Item fabric is required');
 }
-    return this.repo.create({ ...data, name: data.name.trim() });
+    const photoUrl = checkPhotoUrl(data.photoUrl);
+    return this.repo.create({ ...data, name: data.name.trim(), photoUrl: photoUrl ?? undefined });
   }
 
   /** Other modules register here so deleting an item also cleans up what points at it. */
@@ -57,8 +77,7 @@ if (!data.fabric || !data.fabric.trim()) {
       changes[field] = value;
     }
     if (patch.photoUrl !== undefined) {
-      if (patch.photoUrl !== null && typeof patch.photoUrl !== 'string') throw new ValidationError('Photo URL must be text');
-      changes.photoUrl = (patch.photoUrl as string | null)?.trim() || null;
+      changes.photoUrl = checkPhotoUrl(patch.photoUrl);
     }
     if (Object.keys(changes).length === 0) throw new ValidationError('Nothing to update');
 

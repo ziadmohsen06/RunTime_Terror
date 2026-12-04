@@ -28,9 +28,11 @@ function capitalize(word) {
 function updateActiveChips() {
   for (const chip of occasionChips.querySelectorAll('[data-occasion]')) {
     chip.classList.toggle('is-active', chip.dataset.occasion === occasion);
+    chip.setAttribute('aria-pressed', String(chip.dataset.occasion === occasion));
   }
   for (const chip of seasonChips.querySelectorAll('[data-season]')) {
     chip.classList.toggle('is-active', chip.dataset.season === season);
+    chip.setAttribute('aria-pressed', String(chip.dataset.season === season));
   }
   contextLabel.textContent = `${capitalize(occasion)} · ${capitalize(season)}`;
 }
@@ -50,20 +52,28 @@ function scoreBar(part) {
   return bar;
 }
 
+function piece(item) {
+  const row = document.createElement('li');
+  row.className = 'piece';
+  const dot = document.createElement('span');
+  dot.className = 'dot';
+  dot.setAttribute('aria-hidden', 'true');
+  // The color name is also shown as text, so the dot is decoration only. Unknown names keep the neutral dot.
+  if (item.color && window.CSS && CSS.supports('color', item.color)) dot.style.background = item.color;
+  row.append(dot, textElement('span', item.name, 'name'), textElement('span', `${item.category} · ${item.color}`, 'meta'));
+  return row;
+}
+
 function suggestionCard(outfit, index) {
-  const card = textElement('div', '', 'card');
+  const card = textElement('div', '', index === 0 ? 'card static suggestion is-top' : 'card static suggestion');
 
   const head = document.createElement('div');
-  head.style.display = 'flex';
-  head.style.alignItems = 'center';
-  head.style.justifyContent = 'space-between';
-  const scoreBadge = textElement('span', String(outfit.totalScore), 'count-badge');
-  head.append(textElement('h3', `Option ${index + 1}`), scoreBadge);
+  head.className = 'suggestion-head';
+  head.append(textElement('h3', index === 0 ? 'Best match' : `Option ${index + 1}`), textElement('span', `Score ${outfit.totalScore}`, 'count-badge'));
 
   const list = document.createElement('ul');
-  list.style.margin = '0';
-  list.style.paddingLeft = '18px';
-  list.append(...outfit.items.map((item) => textElement('li', `${item.name} (${item.category}, ${item.color})`)));
+  list.className = 'piece-list';
+  list.append(...outfit.items.map(piece));
 
   const bars = document.createElement('div');
   bars.className = 'score-bars';
@@ -73,9 +83,20 @@ function suggestionCard(outfit, index) {
   return card;
 }
 
+function emptyState(title, text) {
+  const box = textElement('div', '', 'empty-state');
+  box.append(textElement('h3', title), textElement('p', text, 'muted'));
+  return box;
+}
+
+function skeletons() {
+  return Array.from({ length: 3 }, () => textElement('div', '', 'skeleton'));
+}
+
 async function loadSuggestions() {
   showMessage('');
-  results.replaceChildren(textElement('p', 'Loading suggestions…', 'muted'));
+  results.setAttribute('aria-busy', 'true');
+  results.replaceChildren(...skeletons());
 
   const query = new URLSearchParams({ occasion, season });
 
@@ -94,16 +115,18 @@ async function loadSuggestions() {
 
     if (body.length === 0) {
       results.replaceChildren(
-        textElement('p', 'No outfit can be built yet. You need a clean top and bottom, or a clean dress or suit.', 'muted')
+        emptyState('No outfit yet', 'You need a clean top and bottom, or a clean dress or suit. Wash or iron something in the laundry pages first.')
       );
       return;
     }
 
     results.replaceChildren(...body.map(suggestionCard));
   } catch (error) {
-    results.replaceChildren();
+    results.replaceChildren(emptyState('Could not load suggestions', 'Pick an occasion or season again to retry.'));
     showMessage(error.message, 'error');
     Shell.toast(error.message, 'error');
+  } finally {
+    results.removeAttribute('aria-busy');
   }
 }
 

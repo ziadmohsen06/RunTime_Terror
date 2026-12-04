@@ -38,6 +38,12 @@ describe('outfit candidates', () => {
     expect(ids(candidates)).toEqual([[4], [4, 6], [4, 5], [4, 5, 6]]);
   });
 
+  it('offers an accessory as an optional extra, never on its own', () => {
+    const watch = makeItem({ id: 7, category: 'Accessories' });
+    expect(ids(buildCandidates(groupBySlot([dress, watch])))).toEqual([[4], [4, 7]]);
+    expect(buildCandidates(groupBySlot([watch]))).toEqual([]);
+  });
+
   it('builds nothing from a top without a bottom', () => {
     expect(buildCandidates(groupBySlot([top, shoes]))).toEqual([]);
   });

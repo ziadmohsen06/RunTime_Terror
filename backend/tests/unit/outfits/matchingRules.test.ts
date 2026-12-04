@@ -38,6 +38,11 @@ describe('matching decision tables', () => {
     expect(slotOf('scarf')).toBeUndefined();
   });
 
+  it('places the newer Closet categories in a slot', () => {
+    expect(slotOf('Dresses')).toBe('full');
+    expect(slotOf('Accessories')).toBe('accessory');
+  });
+
   it.each([
     ['White', 'white'],
     ['Light Blue', 'blue'],

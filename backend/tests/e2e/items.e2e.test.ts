@@ -25,6 +25,18 @@ describe('Items API (E2E)', () => {
     expect(list.body).toHaveLength(1);
   });
 
+  it('includes All Season items when filtering by one season', async () => {
+    const api = await authedAgent(createApp());
+    await api.post('/items').send({ name: 'Coat', category: 'Jackets', color: 'Black', season: 'Winter', fabric: 'wool' });
+    await api.post('/items').send({ name: 'Jeans', category: 'Bottoms', color: 'Blue', season: 'All Season', fabric: 'denim' });
+    await api.post('/items').send({ name: 'Shorts', category: 'Bottoms', color: 'Beige', season: 'Summer', fabric: 'linen' });
+
+    const winter = await api.get('/items').query({ season: 'winter' });
+
+    expect(winter.status).toBe(200);
+    expect(winter.body.map((i: { name: string }) => i.name).sort()).toEqual(['Coat', 'Jeans']);
+  });
+
   it('rejects a request without a token', async () => {
     const res = await (await import('supertest')).default(createApp()).get('/items');
     expect(res.status).toBe(401);

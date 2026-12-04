@@ -77,6 +77,13 @@ export class LaundryService {
   async advanceLoad(userId: number, loadId: number): Promise<LaundryLoad> {
     const load = await this.ownedLoad(userId, loadId);
     const nextStage = this.stageMachine.next(load.stage); // rejects a DONE load
+    if (nextStage === LoadStage.WASHING) {
+      // One machine: no second load may start while another is washing or drying.
+      const busy = (await this.loads.findByUser(userId)).find(
+        (l) => l.id !== load.id && (l.stage === LoadStage.WASHING || l.stage === LoadStage.DRYING)
+      );
+      if (busy) throw new ConflictError(`Load #${busy.id} is already running. Finish it before starting another.`);
+    }
     const items = await Promise.all(load.itemIds.map((id) => this.ownedItem(userId, id)));
     // Each item's current state decides where it goes next (no status checks in the service).
     const targets = new Map(items.map((i) => [i.id, this.itemMachine.nextStatus(i)]));

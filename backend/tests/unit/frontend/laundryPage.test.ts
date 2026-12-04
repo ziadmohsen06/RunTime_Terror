@@ -142,12 +142,28 @@ describe('LaundryLogic.describeError', () => {
     expect(logic.describeError(409, 'Invalid status change: washing -> dirty', 'remove')).toMatch(/before washing starts/i);
   });
 
+  it('cycle helpers: labels, running load and the delay', () => {
+    expect(logic.cycleLabel('pending')).toBe('Start washing');
+    expect(logic.cycleLabel('washing')).toBe('Resume cycle');
+    expect(logic.cycleLabel('drying')).toBe('Resume cycle');
+    expect(logic.cycleLabel('done')).toBeNull();
+    const loads = [{ id: 1, stage: 'done' }, { id: 2, stage: 'drying' }, { id: 3, stage: 'pending' }];
+    expect(logic.runningLoad(loads, 3).id).toBe(2);
+    expect(logic.runningLoad(loads, 2)).toBeNull();
+    expect(logic.CYCLE_STEP_MS).toBeGreaterThanOrEqual(600);
+    expect(logic.CYCLE_STEP_MS).toBeLessThanOrEqual(900);
+  });
+
+  it('409 on advance shows the one-load message, other 409s stay generic', () => {
+    expect(logic.describeError(409, 'Load #4 is already running. Finish it before starting another.', 'advance')).toMatch(/Load #4 is already running/);
+  });
+
   it('409 on advance says the load cannot move on', () => {
     expect(logic.describeError(409, 'Invalid status change: x -> y', 'advance')).toMatch(/cannot move/i);
   });
 
-  it('409 on mark dirty says the item is already dirty or in the laundry', () => {
-    expect(logic.describeError(409, 'Invalid status change: dirty -> dirty', 'markDirty')).toMatch(/already dirty or in the laundry/i);
+  it('409 on mark dirty says the item is already dirty or washing', () => {
+    expect(logic.describeError(409, 'Invalid status change: dirty -> dirty', 'markDirty')).toMatch(/already dirty or washing/i);
   });
 
   it('a server error mentions the status code', () => {

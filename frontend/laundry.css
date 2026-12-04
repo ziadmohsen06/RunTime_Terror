@@ -72,3 +72,112 @@
 .suggest-summary { margin-top: 14px; }
 .suggest-summary ul { margin: 6px 0 0; padding-left: 18px; }
 .suggest-head .btn[hidden] { display: none; }
+
+/* ---------- Visual refinement (draft, 2026-12-04) ---------- */
+
+/* Numbered step badge before the three section headings. */
+.step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+  font-size: 14px;
+  font-weight: 700;
+  vertical-align: 1px;
+}
+
+/* Section 1: clean items as a two-column grid of tiles instead of one long stretched list. */
+#cleanItems .list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+#cleanItems .list-row {
+  flex-wrap: nowrap;
+  padding: 12px 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out;
+}
+#cleanItems .list-row:last-child { border-bottom: 1.5px solid var(--border); }
+#cleanItems .list-row:hover { border-color: var(--accent); background: var(--nav-hover); }
+#cleanItems .list-row .btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
+
+/* Section 2: the selected item is clearly filled, not just outlined. */
+.pick { transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+.pick:hover { border-color: var(--accent); }
+.pick.is-selected { background: var(--accent-soft-bg); }
+#dirtyItems .card-grid { margin-top: 14px; }
+#dirtyItems .card { margin-bottom: 0; }
+
+/* Suggested loads: icon in a tinted tile, button on the right. */
+.suggest-card { padding: 16px 20px; }
+.suggest-title .icon {
+  box-sizing: content-box;
+  padding: 7px;
+  border-radius: 8px;
+  background: var(--accent-soft-bg);
+}
+.suggest-card .load-footer { justify-content: flex-end; margin-top: 10px; }
+
+/* Loads: connected stage tracker, quieter finished loads. */
+.stage-tracker { gap: 0; }
+.stage + .stage::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 14px;
+  border-top: 2px solid var(--border);
+}
+.stage { position: relative; margin-right: 14px; }
+.stage.is-complete + .stage::before,
+.stage.is-current::before { border-top-color: var(--accent); }
+.stage:last-child { margin-right: 0; }
+
+.card.load-done { padding: 14px 20px; background: transparent; }
+.card.load-done .stage-tracker { display: none; }
+.card.load-done .load-footer:empty { display: none; }
+.card.load-done h3 { color: var(--muted); }
+.load-head .load-finished { margin: 0 0 0 auto; }
+.card.load-done .list-row { padding: 8px 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  #cleanItems .list-row, .pick { transition: none; }
+}
+.washed-label { font-size: 13px; }
+
+/* "Or build your own load": a collapsed panel, so the page leads with the suggestions. */
+.build-own > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 600 16px var(--font-heading);
+  cursor: pointer;
+  list-style: none;
+}
+.build-own > summary::-webkit-details-marker { display: none; }
+.build-own > summary::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform 140ms ease-out;
+}
+.build-own[open] > summary::before { transform: rotate(45deg); }
+.build-own > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
+
+/* Button under the finished loads that reveals the earlier ones. */
+.earlier-toggle { display: flex; margin: 4px auto 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .build-own > summary::before { transition: none; }
+}

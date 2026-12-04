@@ -1,7 +1,26 @@
 /* Closet page only. Every color is a token from theme.css; nothing is hardcoded. */
 
-.section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+/* Page heading: the subtitle sits close under the title. */
+.main > h1:first-of-type { margin-bottom: 4px; }
+.main > h1:first-of-type + p { margin-bottom: 16px; }
+
+/* Add form: the six fields and the Add Item button share one row (they wrap on narrow screens). */
+.form-grid.add-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; margin-bottom: 0; }
+.add-row > div:not(.add-submit) { flex: 1 1 150px; min-width: 150px; }
+/* The button lines up with the inputs: it starts below a label's height (13px x 1.5 + 6px). */
+.add-row .add-submit { flex: none; padding-top: 26px; }
+@media (max-width: 640px) { .add-row .add-submit { flex: 1 1 100%; padding-top: 0; } .add-row .add-submit .btn { width: 100%; } }
+
+/* "My items" header: title and count on the left, the status chips next to them, Select far right. */
+.section-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 14px; }
+.section-head .title-group { display: flex; align-items: center; gap: 10px; }
 .section-head h2 { margin: 0; }
+.section-head .chip-row { margin: 0; }
+.section-head #selectModeButton { margin-left: auto; }
+.count-badge[title] { cursor: default; }
+.chip { display: inline-flex; align-items: center; gap: 8px; }
+.chip .count-badge { min-width: 20px; padding: 0 6px; background: var(--nav-hover); color: var(--muted); font-size: 11px; line-height: 18px; }
+.chip.is-active .count-badge { background: var(--accent); color: var(--on-accent); }
 .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 [hidden] { display: none !important; }
 
@@ -15,6 +34,49 @@
 /* One item card. The pen sits in the top right corner. */
 .item-card { position: relative; }
 .item-card h3 { margin: 0 0 6px; overflow-wrap: anywhere; }
+.item-grid > .card:not(.has-photo) h3 { padding-right: 40px; }
+/* Every closet card has the same height, so the name stops at two lines and each detail line at one. */
+.item-grid > .card h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.item-grid > .card .item-body p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Status colour on the left edge of every card (the same tokens as the status chips). */
+.item-card { --edge: var(--border); }
+.item-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--edge);
+}
+.edge-clean { --edge: var(--status-clean-fg); }
+.edge-dirty { --edge: var(--status-dirty-fg); }
+.edge-laundry { --edge: var(--status-laundry-fg); }
+.edge-ironing { --edge: var(--status-ironing-fg); }
+
+/* Labels ("Season:", "Fabric:") are muted, their values keep the normal text colour. */
+.item-label { color: var(--muted); }
+
+/* A card without a photo shows a tile with its category icon in the photo slot. */
+.item-grid .item-photo-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+}
+.item-grid .item-photo-placeholder svg { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 
 .icon-button {
   position: absolute;
@@ -77,4 +139,39 @@ input:disabled { opacity: 0.6; cursor: not-allowed; }
 .edit-dialog h2 { margin: 0 0 14px; }
 .edit-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .edit-dialog .notice { margin: 0 0 14px; }
+/* Fabric and the photo link take a full row each, so nothing leaves an empty cell or a hole beside the photo preview. */
+.edit-fields > div:nth-child(5), .edit-fields > div:last-child { grid-column: 1 / -1; }
 .edit-dialog p:empty { display: none; }
+
+/* Filters: search and the three filters, up to 240px wide each, on one line; Clear filters pushed to
+   the far right of it. */
+.form-grid.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 16px; }
+.form-grid.filters > div:not(.filter-clear) { flex: 0 1 240px; min-width: 180px; }
+@media (max-width: 640px) {
+  .form-grid.filters > div:not(.filter-clear) { flex: 1 1 100%; }
+}
+
+/* Photo link check under the photo field: a small preview, or a one-line hint. */
+.photo-check { margin-top: 8px; }
+.photo-check[hidden] { display: none; }
+.photo-preview {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--nav-hover);
+}
+.field-hint { margin: 0; color: var(--status-dirty-fg); font-size: 13px; }
+
+/* Empty list: an icon, the reason and the one action that helps. */
+.empty-state { flex-direction: column; gap: 10px; padding: 32px 12px; }
+.empty-state p { margin: 0 0 4px; }
+.empty-icon { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft-bg); color: var(--accent-soft-fg); }
+.empty-icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Clear filters sits in the last cell of the filter grid, level with the bottom of the inputs. */
+.filters .filter-clear { display: flex; align-items: flex-end; margin-left: auto; }
+@media (max-width: 640px) { .filters .filter-clear { margin-left: 0; width: 100%; } .filters .filter-clear .btn { width: 100%; } }
+
+#formMessage:empty { display: none; }

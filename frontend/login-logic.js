@@ -103,6 +103,7 @@
   // The names people know the pages by (the sidebar labels).
   const PAGE_NAMES = {
     'items.html': 'Closet',
+    'outfits.html': 'Outfits',
     'outfit-builder.html': 'Outfits',
     'outfit-suggestions.html': 'Outfit suggestions',
     'laundry.html': 'Laundry',
@@ -112,8 +113,11 @@
     'index.html': 'Home',
   };
 
-  // Shown when someone was sent here because the page they asked for needs a login.
+  // Shown when someone was sent here because the page they asked for needs a login, or because
+  // their session ran out while they were using a page (?reason=expired, set by auth.js on a 401).
+  const EXPIRED_MESSAGE = 'Your session has expired. Please log in again.';
   function authRequiredMessage(search) {
+    if (new URLSearchParams(search || '').get('reason') === 'expired') return EXPIRED_MESSAGE;
     const page = requestedPage(search);
     if (!page) return '';
     const name = PAGE_NAMES[page.toLowerCase()] || 'that page';

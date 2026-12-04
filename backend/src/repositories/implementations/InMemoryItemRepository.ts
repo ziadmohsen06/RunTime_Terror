@@ -28,8 +28,10 @@ export class InMemoryItemRepository implements IItemRepository {
       (i) =>
         i.userId === userId &&
         (!filter.category || sameText(i.category, filter.category)) &&
-        (!filter.color || sameText(i.color, filter.color)) &&
-        (!filter.season || sameText(i.season, filter.season)) &&
+        // Contains, ignoring letter case, like the SQLite LIKE filter ("Blue" finds "Light blue").
+        (!filter.color || i.color.toLowerCase().includes(filter.color.toLowerCase())) &&
+        // A season filter also finds items worn all year ("All Season").
+        (!filter.season || sameText(i.season, filter.season) || sameText(i.season, 'All Season')) &&
         (!filter.status || i.status === filter.status)
     );
   }

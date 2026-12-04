@@ -12,6 +12,21 @@
   // The text on the button that moves a load to its next stage.
   const ADVANCE_LABELS = { pending: 'Start washing', washing: 'Start drying', drying: 'Finish load' };
 
+  // Pause between the phases of one cycle: long enough to read as a deliberate step, short enough not to drag.
+  const CYCLE_STEP_MS = 700;
+
+  // One press runs the whole cycle, so a pending load starts it and a load stopped midway resumes it.
+  function cycleLabel(stage) {
+    if (stage === 'pending') return 'Start washing';
+    if (stage === 'washing' || stage === 'drying') return 'Resume cycle';
+    return null;
+  }
+
+  // The load that holds the machine (washing or drying), other than exceptId. The server enforces the same rule.
+  function runningLoad(loads, exceptId) {
+    return loads.find((l) => l.id !== exceptId && (l.stage === 'washing' || l.stage === 'drying')) || null;
+  }
+
   function stageIndex(stage) {
     return STAGES.findIndex((s) => s.key === stage);
   }
@@ -62,13 +77,13 @@
         return 'That item or load no longer exists. The page has been refreshed.';
       case 409:
         if (action === 'remove') return 'You can only remove an item before washing starts.';
-        if (action === 'advance') return 'This load cannot move to the next stage.';
-        if (action === 'markDirty') return 'That item is already dirty or in the laundry.';
+        if (action === 'advance') return /already running/i.test(serverMessage) ? sentence(serverMessage) : 'This load cannot move to the next stage.';
+        if (action === 'markDirty') return 'That item is already dirty or washing.';
         return sentence(serverMessage) || 'That change is not allowed right now.';
       default:
         return 'Something went wrong on the server (error ' + status + '). Please try again.';
     }
   }
 
-  window.LaundryLogic = { STAGES, stageIndex, nextStage, advanceLabel, canRemoveItems, sortLoads, describeError };
+  window.LaundryLogic = { STAGES, CYCLE_STEP_MS, cycleLabel, runningLoad, stageIndex, nextStage, advanceLabel, canRemoveItems, sortLoads, describeError };
 })();

@@ -400,9 +400,10 @@ Item text is compared in a standard form, so `Tops`, `T-Shirt`, `Light Blue` and
 | Shoes | dress shoes, heels | | yes | yes | |
 | Shoes | loafers | yes | yes | yes | |
 | Shoes | sandals | yes | | | |
+| Accessory | accessory | yes | yes | yes | yes |
 
 Also accepted: pants (trousers), tee (t-shirt), jumper (sweater), joggers (sweatpants),
-trainers (sneakers), and plurals. A category outside this table, such as `scarf`, can go
+trainers (sneakers), accessories (accessory), and plurals. A category outside this table, such as `scarf`, can go
 in an outfit you build yourself but is never suggested.
 
 **Which colors match**
@@ -420,7 +421,7 @@ in an outfit you build yourself but is never suggested.
 1. Keep the user's clean items and sort them into slots.
 2. Keep the best 6 items per slot, so a large closet stays fast.
 3. Build candidates: a top with a bottom, or one dress or suit, each with and without
-   shoes and outerwear.
+   shoes, outerwear and one accessory.
 4. Each rule scores a candidate from 0 to 100, and the engine adds the scores:
    - **Occasion:** the share of items that fit the occasion.
    - **Season:** the share of items made for that season or for all seasons.
