@@ -342,6 +342,11 @@ describe('Pick items layout (page wiring)', () => {
     expect(css).toMatch(/@media \(max-width: 899px\) \{\s*\.wear-panes \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
+  // A button centres its content, which would push the photos of short tiles down in a tall row.
+  it('keeps every photo at the top of its tile', () => {
+    expect(css).toMatch(/\.wear-pick \{[^}]*display: flex;\s*flex-direction: column;\s*justify-content: flex-start;/);
+  });
+
   it('shows 3 tiles per row (2 on phones), with square cropped photos', () => {
     expect(css).toMatch(/\.wear-pick-grid \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
     expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);

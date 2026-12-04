@@ -36,20 +36,36 @@
           <button type="button" class="chip" data-mode="outfit" aria-pressed="false">Saved outfit</button>
         </div>
 
-        <div class="form-grid wear-form-grid">
-          <div>
-            <label for="wornOn">Date (leave empty for today)</label>
-            <input id="wornOn" type="date">
+        <div class="wear-panes" id="itemsPanel">
+          <div class="wear-picker">
+            <div class="wear-toolbar">
+              <div class="chip-row" id="dateChips" role="group" aria-label="Date you wore it"></div>
+              <input id="pickedDate" type="date" aria-label="Date you wore it" hidden>
+              <div class="chip-row" id="categoryChips" role="group" aria-label="Category"></div>
+            </div>
+            <div id="itemPicker" class="wear-pick-grid" role="group" aria-label="Your clothes"></div>
           </div>
-          <div id="outfitField" hidden>
-            <label for="outfitChoice">Saved outfit</label>
-            <select id="outfitChoice"><option value="" disabled hidden selected>Choose an outfit</option></select>
+          <div class="wear-summary" id="summary">
+            <h3 id="summaryDate"></h3>
+            <p class="muted" id="summaryStatus" role="status"></p>
+            <ul class="wear-selected" id="summaryList" aria-label="Picked items"></ul>
+            <button type="submit" class="btn" id="logButton" disabled>Log what I wore</button>
           </div>
         </div>
-
-        <div id="itemPicker" class="wear-pick-grid" aria-label="Your clothes"></div>
-
-        <button type="submit" class="btn mt" id="logButton" disabled>Log what I wore</button>
+        <div id="outfitPanel" hidden>
+          <div class="form-grid wear-form-grid">
+            <div>
+              <label for="wornOn">Date (leave empty for today)</label>
+              <input id="wornOn" type="date">
+            </div>
+            <div>
+              <label for="outfitChoice">Saved outfit</label>
+              <select id="outfitChoice">
+                <option value="" disabled hidden selected>Choose an outfit</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </form>
     </section>
 

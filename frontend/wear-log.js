@@ -9,7 +9,15 @@
     form: document.getElementById('logForm'),
     modeChips: document.getElementById('modeChips'),
     wornOn: document.getElementById('wornOn'),
-    outfitField: document.getElementById('outfitField'),
+    itemsPanel: document.getElementById('itemsPanel'),
+    outfitPanel: document.getElementById('outfitPanel'),
+    dateChips: document.getElementById('dateChips'),
+    pickedDate: document.getElementById('pickedDate'),
+    categoryChips: document.getElementById('categoryChips'),
+    summary: document.getElementById('summary'),
+    summaryDate: document.getElementById('summaryDate'),
+    summaryStatus: document.getElementById('summaryStatus'),
+    summaryList: document.getElementById('summaryList'),
     outfitChoice: document.getElementById('outfitChoice'),
     itemPicker: document.getElementById('itemPicker'),
     logButton: document.getElementById('logButton'),
@@ -22,8 +30,9 @@
 
   // Everything shown comes from the server, apart from the form and the history filter.
   const data = { items: [], outfits: [], logs: [], stats: null };
-  const view = { mode: 'items', filter: 'all', busy: false };
-  // Photo links that failed once go straight to the icon tile when the history is drawn again.
+  // date and category are the chips of the "Pick items" tab; selected holds item ids in picking order.
+  const view = { mode: 'items', filter: 'all', busy: false, date: 'today', category: 'all', selected: [] };
+  // Photo links that failed once go straight to the icon tile when they are drawn again.
   const brokenPhotos = new Set();
 
   // ---------- API ----------
@@ -84,9 +93,13 @@
   }
 
   // ---------- The form ----------
+  // The server dates a wear in UTC, so "today" is read the same way.
+  const todayIso = () => new Date().toISOString().slice(0, 10);
+
   function readForm() {
-    const itemIds = Array.from(el.itemPicker.querySelectorAll('input:checked'), (box) => Number(box.value));
-    return { mode: view.mode, itemIds, outfitId: el.outfitChoice.value, wornOn: el.wornOn.value };
+    const wornOn =
+      view.mode === 'outfit' ? el.wornOn.value : L.dateValue(view.date, el.pickedDate.value, todayIso());
+    return { mode: view.mode, itemIds: view.selected.slice(), outfitId: el.outfitChoice.value, wornOn };
   }
 
   function updateButton() {
@@ -103,9 +116,95 @@
       chip.setAttribute('aria-pressed', String(active));
     }
     // A saved outfit replaces the item picker, so the two are never sent together.
-    el.outfitField.hidden = mode !== 'outfit';
-    el.itemPicker.hidden = mode === 'outfit';
+    el.itemsPanel.hidden = mode === 'outfit';
+    el.outfitPanel.hidden = mode !== 'outfit';
+    // One submit button for both tabs: in the summary pane, or under the outfit fields.
+    (mode === 'outfit' ? el.outfitPanel : el.summary).appendChild(el.logButton);
     updateButton();
+  }
+
+  // A row of pill chips, one of them pressed. The chip keeps keyboard focus when it is redrawn.
+  function renderChips(target, choices, current, onPick) {
+    const focused = target.contains(document.activeElement);
+    target.replaceChildren(
+      ...choices.map((choice) => {
+        const active = choice.key === current;
+        const chip = h('button', 'chip' + (active ? ' is-active' : ''), choice.label);
+        chip.type = 'button';
+        chip.setAttribute('aria-pressed', String(active));
+        chip.addEventListener('click', () => onPick(choice.key));
+        return chip;
+      })
+    );
+    if (focused) target.querySelector('.is-active').focus();
+  }
+
+  function renderDateChips() {
+    renderChips(el.dateChips, L.DATE_CHOICES, view.date, pickDate);
+    el.pickedDate.hidden = view.date !== 'pick';
+    el.pickedDate.max = todayIso(); // the server refuses a future date too
+  }
+
+  function pickDate(choice) {
+    view.date = choice;
+    renderDateChips();
+    renderSummary();
+    if (choice !== 'pick') return;
+    el.pickedDate.focus();
+    try {
+      el.pickedDate.showPicker();
+    } catch (error) {
+      // Not every browser can open the calendar from code; the focused input still works.
+    }
+  }
+
+  function renderCategoryChips() {
+    const choices = L.categoryFilters(data.items);
+    if (!choices.some((choice) => choice.key === view.category)) view.category = 'all';
+    renderChips(el.categoryChips, choices, view.category, (key) => {
+      view.category = key;
+      renderCategoryChips();
+      renderItemPicker();
+    });
+  }
+
+  // The item's photo, or the Closet's icon tile when there is none or it is broken.
+  function photoNode(item, className) {
+    const tile = () => ItemPhoto.tile(item.category, className + ' wear-icon-tile');
+    if (brokenPhotos.has(item.photoUrl)) return tile();
+    const photo = ItemPhoto.image({
+      url: item.photoUrl,
+      alt: '', // the name is written next to the photo
+      className,
+      lazy: true,
+      onBroken: (image) => {
+        brokenPhotos.add(item.photoUrl);
+        image.replaceWith(tile());
+      },
+    });
+    return photo || tile();
+  }
+
+  // A tile is a button that behaves as a checkbox, so click, Space and Enter all toggle it.
+  function pickTile(item) {
+    const tile = h('button', 'wear-pick');
+    tile.type = 'button';
+    tile.dataset.id = String(item.id);
+    tile.setAttribute('role', 'checkbox');
+    tile.setAttribute('aria-checked', String(view.selected.includes(item.id)));
+    const check = h('span', 'wear-pick-check', '✓');
+    check.setAttribute('aria-hidden', 'true');
+    tile.append(
+      photoNode(item, 'wear-pick-photo'),
+      check,
+      h('span', 'wear-pick-name', item.name),
+      h('span', 'wear-pick-meta', [item.category, item.color].filter(Boolean).join(' · '))
+    );
+    tile.addEventListener('click', () => {
+      view.selected = L.toggleSelection(view.selected, item.id);
+      renderSelection();
+    });
+    return tile;
   }
 
   function renderItemPicker() {
@@ -113,21 +212,42 @@
       el.itemPicker.replaceChildren(stateBox('No clothes yet. Add some in your closet first.'));
       return;
     }
-    // Keep what was ticked when the list is redrawn after logging or refreshing.
-    const ticked = new Set(readForm().itemIds);
-    el.itemPicker.replaceChildren(
-      ...data.items.map((item) => {
-        const label = h('label', 'wear-pick');
-        const box = document.createElement('input');
-        box.type = 'checkbox';
-        box.value = String(item.id);
-        box.checked = ticked.has(item.id);
-        const text = h('div');
-        text.append(h('strong', null, item.name), h('span', null, [item.category, item.color].filter(Boolean).join(' · ')));
-        label.append(box, text);
-        return label;
+    el.itemPicker.replaceChildren(...L.filterByCategory(data.items, view.category).map(pickTile));
+  }
+
+  // Updates the ticks in place (so focus and loaded photos stay) and redraws the summary.
+  function renderSelection() {
+    for (const tile of el.itemPicker.querySelectorAll('.wear-pick')) {
+      tile.setAttribute('aria-checked', String(view.selected.includes(Number(tile.dataset.id))));
+    }
+    renderSummary();
+  }
+
+  function removePicked(id, index) {
+    view.selected = L.removeSelection(view.selected, id);
+    renderSelection();
+    // The pressed button is gone: move on to the next one, or back to the grid.
+    const left = el.summaryList.querySelectorAll('button');
+    const next = left[Math.min(index, left.length - 1)] || el.itemPicker.querySelector('.wear-pick');
+    if (next) next.focus();
+  }
+
+  function renderSummary() {
+    el.summaryDate.textContent = L.dateHeading(view.date, el.pickedDate.value, todayIso());
+    const picked = L.summaryItems(view.selected, data.items);
+    el.summaryStatus.textContent = L.summaryText(picked.length);
+    el.summaryList.replaceChildren(
+      ...picked.map((entry, index) => {
+        const row = h('li', 'wear-selected-row');
+        const remove = h('button', 'wear-remove', '×');
+        remove.type = 'button';
+        remove.setAttribute('aria-label', entry.removeLabel);
+        remove.addEventListener('click', () => removePicked(entry.id, index));
+        row.append(h('span', null, entry.name), remove);
+        return row;
       })
     );
+    updateButton();
   }
 
   function renderOutfits() {
@@ -196,20 +316,7 @@
   function thumbnail(item) {
     const entry = h('li', 'wear-thumb');
     entry.title = item.name;
-    const tile = () => ItemPhoto.tile(item.category, 'wear-thumb-photo wear-thumb-tile');
-    const photo = brokenPhotos.has(item.photoUrl)
-      ? null
-      : ItemPhoto.image({
-          url: item.photoUrl,
-          alt: '', // the name is written under the photo
-          className: 'wear-thumb-photo',
-          lazy: true,
-          onBroken: (image) => {
-            brokenPhotos.add(item.photoUrl);
-            image.replaceWith(tile());
-          },
-        });
-    entry.append(photo || tile(), h('span', 'wear-thumb-name', item.name));
+    entry.append(photoNode(item, 'wear-thumb-photo'), h('span', 'wear-thumb-name', item.name));
     return entry;
   }
 
@@ -232,19 +339,21 @@
       el.history.replaceChildren(emptyRow(data.logs.length ? 'No wears in this period.' : 'Nothing logged yet.'));
       return;
     }
-    // The server dates a wear in UTC, so "today" is read the same way.
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     el.history.replaceChildren(...L.groupByDay(logs, data.items).map((day) => dayBlock(day, today)));
   }
 
   // ---------- Loading and errors ----------
   function render() {
+    view.selected = L.keepSelection(view.selected, data.items);
+    renderDateChips();
+    renderCategoryChips();
     renderItemPicker();
     renderOutfits();
     renderStats();
     renderHistoryChips();
     renderHistory();
-    updateButton();
+    renderSummary();
   }
 
   function showLoadFailure(error) {
@@ -292,7 +401,10 @@
       const count = log.itemIds.length;
       Shell.toast('Logged ' + count + (count === 1 ? ' item' : ' items') + ' for ' + log.wornOn + '.', 'success');
       el.form.reset();
-      for (const box of el.itemPicker.querySelectorAll('input:checked')) box.checked = false;
+      view.selected = [];
+      view.date = 'today';
+      renderDateChips();
+      renderSelection();
     } catch (error) {
       Shell.toast(L.describeError(error.status || 0, error.serverMessage, 'log'), 'error');
     } finally {
@@ -306,10 +418,12 @@
     const chip = event.target.closest('.chip');
     if (chip) setMode(chip.dataset.mode);
   });
-  el.itemPicker.addEventListener('change', updateButton);
+  el.pickedDate.addEventListener('input', renderSummary);
   el.outfitChoice.addEventListener('change', updateButton);
   el.form.addEventListener('submit', submit);
 
   setMode('items');
+  renderDateChips();
+  renderSummary();
   load();
 })();
