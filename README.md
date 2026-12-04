@@ -50,7 +50,7 @@ server as the API, so one command runs everything and open http://localhost:3000
 | `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
-| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. History is one row per day; open a row to see every item. |
+| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
 | `recurring.html` | Recurring tasks | Weekly tasks, this week's occurrences and reminders. |
 
 `index.html` only redirects to `items.html`, so old links keep working.
@@ -82,7 +82,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 65 suites and 1,108 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 66 suites and 1,128 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
