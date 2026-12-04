@@ -59,44 +59,11 @@
     return node;
   }
 
-  const SVG_NS = 'http://www.w3.org/2000/svg';
-  function icon(paths) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('aria-hidden', 'true');
-    for (const d of paths) {
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', d);
-      svg.appendChild(path);
-    }
-    return svg;
-  }
+  // Icons, the photo and the no-photo tile are shared with the wear history (item-photo.js).
+  const { icon, HANGER } = window.ItemPhoto;
   const PEN = ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'];
   const CHECK = ['M20 6 9 17l-5-5'];
   const SEARCH = ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.3-4.3'];
-  // One simple line icon per category, drawn in the photo slot of a card that has no photo.
-  const HANGER = [
-    'M12 7a2.5 2.5 0 1 0-2.5-2.5',
-    'M12 7v3',
-    'M12 10L3 17.5a1 1 0 0 0 .6 1.8h16.8a1 1 0 0 0 .6-1.8L12 10z',
-  ];
-  const CATEGORY_ICONS = {
-    tops: [
-      'M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z',
-    ],
-    bottoms: ['M7 3h10l2 18h-5.5L12 9l-1.5 12H5z', 'M7.4 7h9.2'],
-    dresses: ['M9 2l1.5 5L8 11l-4 11h16l-4-11-2.5-4L15 2', 'M8 11h8'],
-    jackets: ['M9 3 4 5 2 16l4 1v4h12v-4l4-1-2-11-5-2-3 4z', 'M12 7v14', 'M8.5 14.5h1.5', 'M14 14.5h1.5'],
-    shoes: ['M2 16v-4l6-1 3-4 3 3h4a4 4 0 0 1 4 4v2z', 'M2 19h20'],
-    accessories: [
-      'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10z',
-      'M12 9.5V12l1.5 1.5',
-      'M9 7l.7-4h4.6l.7 4',
-      'M9 17l.7 4h4.6l.7-4',
-    ],
-  };
-  const categoryIcon = (category) => CATEGORY_ICONS[String(category || '').trim().toLowerCase()] || HANGER;
-
   function showMessage(message, type) {
     el.formMessage.textContent = message;
     el.formMessage.className = type ? 'notice notice-' + type : '';
@@ -165,33 +132,21 @@
   const hasSafeUrl = (item) => L.safePhotoUrl(item.photoUrl) !== null;
   const hasPhoto = (item) => hasSafeUrl(item) && !brokenPhotos.has(item.id);
 
+  // Loaded at once (not lazily), so a broken link is found and its card settles straight away.
   function photoNode(item) {
-    const image = h('img', 'item-photo');
-    image.alt = item.name;
-    // Loaded at once (not lazily), so a broken link is found and its card settles straight away.
-    image.referrerPolicy = 'no-referrer'; // many image hosts refuse requests that carry another site as referrer
     const markBroken = () => {
       if (brokenPhotos.has(item.id)) return;
       brokenPhotos.add(item.id);
       renderItems();
     };
-    image.addEventListener('error', markBroken);
-    // Some hosts answer with something that "loads" but is not a picture (no pixels): that is broken too.
-    image.addEventListener('load', () => {
-      if (image.naturalWidth === 0) markBroken();
-    });
-    image.src = L.safePhotoUrl(item.photoUrl);
-    return image;
+    return ItemPhoto.image({ url: item.photoUrl, alt: item.name, className: 'item-photo', onBroken: markBroken });
   }
 
   // Display only: the first letter of a word the person typed in lower case is shown in capitals.
   const cap = (text) => String(text).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 
   function placeholderNode(item) {
-    const tile = h('div', 'item-photo item-photo-placeholder');
-    tile.setAttribute('aria-hidden', 'true');
-    tile.appendChild(icon(categoryIcon(item.category)));
-    return tile;
+    return ItemPhoto.tile(item.category, 'item-photo item-photo-placeholder');
   }
 
   function createItemCard(cell) {

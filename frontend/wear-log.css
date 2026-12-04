@@ -53,6 +53,7 @@
 /* Counts and dates sit in rows, so their digits line up. */
 .wear-count,
 .wear-date,
+.wear-day-meta,
 .wear-figure { font-variant-numeric: tabular-nums; }
 
 .wear-week {
@@ -64,57 +65,56 @@
 .wear-figure-label { font-size: 12px; color: var(--muted); }
 .wear-range { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 
-/* History: one row per day. The row is a button; the day's items open underneath it. */
-.wear-day { border-bottom: 1.5px solid var(--border); }
-.wear-day:last-child { border-bottom: 0; }
-.wear-day-toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 12px 6px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text);
-  font: 400 14px var(--font-body);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 140ms ease-out;
+/* History: one block per day (date on the left, photos on the right), split by thin lines. */
+.wear-day {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
 }
-.wear-day-toggle:hover { background: var(--nav-hover); }
-.wear-chevron { flex: none; color: var(--muted); transition: transform 140ms ease-out; }
-.wear-day-toggle[aria-expanded="true"] .wear-chevron { transform: rotate(90deg); }
-.wear-date { flex: none; min-width: 86px; font-weight: 600; }
-.wear-day-toggle .count-badge { flex: none; }
-.wear-preview {
-  flex: 1 1 0;
-  min-width: 0;
+.wear-day:last-child { border-bottom: 0; padding-bottom: 0; }
+.wear-date { margin: 0; font: 600 14px var(--font-body); }
+.wear-day .wear-day-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.wear-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 160px));
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 1024px) {
+  .wear-thumbs { grid-template-columns: repeat(3, minmax(0, 160px)); }
+}
+@media (max-width: 720px) {
+  .wear-thumbs { grid-template-columns: repeat(2, minmax(0, 160px)); }
+}
+.wear-thumb { min-width: 0; }
+.wear-thumb-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--nav-hover);
+}
+/* No photo, or a broken one: the same tinted category icon as on the Closet page. */
+.wear-thumb-tile {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+}
+.wear-thumb-tile svg { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wear-thumb-name {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+  font-size: 12px;
   color: var(--muted);
-  font-size: 13px;
 }
-/* Read by screen readers only: the badge says "3 items", not just "3". */
-.wear-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-/* The items line up under the date (6px padding + 16px chevron + 10px gap). */
-.wear-day-items { list-style: none; margin: 0; padding: 0 6px 10px 32px; }
-.wear-day-items[hidden] { display: none; }
-.wear-day-items li {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-  padding: 5px 0;
-  min-width: 0;
-}
-.wear-item-name { min-width: 0; overflow-wrap: anywhere; }
-.wear-item-detail { flex: none; max-width: 55%; color: var(--muted); font-size: 13px; text-align: right; overflow-wrap: anywhere; }

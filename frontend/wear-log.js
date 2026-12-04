@@ -23,9 +23,8 @@
   // Everything shown comes from the server, apart from the form and the history filter.
   const data = { items: [], outfits: [], logs: [], stats: null };
   const view = { mode: 'items', filter: 'all', busy: false };
-  // History days the person opened or closed, kept across filter changes and reloads.
-  const openDays = new Map();
-  const SVG_NS = 'http://www.w3.org/2000/svg';
+  // Photo links that failed once go straight to the icon tile when the history is drawn again.
+  const brokenPhotos = new Set();
 
   // ---------- API ----------
   class ApiError extends Error {
@@ -193,57 +192,38 @@
     );
   }
 
-  // Points right; wear-log.css turns it to point down when its day is open.
-  function chevron() {
-    const icon = document.createElementNS(SVG_NS, 'svg');
-    const attributes = {
-      class: 'wear-chevron', viewBox: '0 0 24 24', width: '16', height: '16', fill: 'none',
-      stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      'aria-hidden': 'true',
-    };
-    for (const [name, value] of Object.entries(attributes)) icon.setAttribute(name, value);
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', 'M9 6l6 6-6 6');
-    icon.appendChild(path);
-    return icon;
+  // A square photo (or the icon tile) with the name under it. The full name shows on hover.
+  function thumbnail(item) {
+    const entry = h('li', 'wear-thumb');
+    entry.title = item.name;
+    const tile = () => ItemPhoto.tile(item.category, 'wear-thumb-photo wear-thumb-tile');
+    const photo = brokenPhotos.has(item.photoUrl)
+      ? null
+      : ItemPhoto.image({
+          url: item.photoUrl,
+          alt: '', // the name is written under the photo
+          className: 'wear-thumb-photo',
+          lazy: true,
+          onBroken: (image) => {
+            brokenPhotos.add(item.photoUrl);
+            image.replaceWith(tile());
+          },
+        });
+    entry.append(photo || tile(), h('span', 'wear-thumb-name', item.name));
+    return entry;
   }
 
-  // One day: a button row (Enter and Space work as on any button) and the list it opens.
-  function dayRow(day, open) {
-    const row = h('li', 'wear-day');
-    const panel = h('ul', 'wear-day-items');
-    panel.id = 'wear-day-' + day.date;
-    panel.hidden = !open;
-    panel.append(
-      ...day.items.map((item) => {
-        const line = h('li');
-        line.append(h('span', 'wear-item-name', item.name), h('span', 'wear-item-detail', item.detail));
-        return line;
-      })
-    );
-
-    const toggle = h('button', 'wear-day-toggle');
-    toggle.type = 'button';
-    toggle.title = day.date;
-    toggle.setAttribute('aria-expanded', String(open));
-    toggle.setAttribute('aria-controls', panel.id);
-    const count = h('span', 'count-badge wear-count', String(day.items.length));
-    count.appendChild(h('span', 'wear-sr', day.items.length === 1 ? ' item' : ' items'));
-    toggle.append(
-      chevron(),
-      h('span', 'wear-date', L.dayLabel(day.date)),
-      count,
-      h('span', 'wear-preview', L.previewText(day.items.map((item) => item.name)))
-    );
-    toggle.addEventListener('click', () => {
-      const next = panel.hidden;
-      openDays.set(day.date, next);
-      panel.hidden = !next;
-      toggle.setAttribute('aria-expanded', String(next));
-    });
-
-    row.append(toggle, panel);
-    return row;
+  // One day: the date on the left, its items on the right.
+  function dayBlock(day, today) {
+    const block = h('li', 'wear-day');
+    const info = h('div', 'wear-day-info');
+    const date = h('h3', 'wear-date', L.dayLabel(day.date));
+    date.title = day.date;
+    info.append(date, h('p', 'wear-day-meta', L.dayMeta(day.date, today, day.items.length)));
+    const thumbs = h('ul', 'wear-thumbs');
+    thumbs.append(...day.items.map(thumbnail));
+    block.append(info, thumbs);
+    return block;
   }
 
   function renderHistory() {
@@ -252,11 +232,9 @@
       el.history.replaceChildren(emptyRow(data.logs.length ? 'No wears in this period.' : 'Nothing logged yet.'));
       return;
     }
-    // The most recent day of the whole history starts open, whichever filter is on.
-    const newest = data.logs.reduce((latest, log) => (log.wornOn > latest ? log.wornOn : latest), '');
-    el.history.replaceChildren(
-      ...L.groupByDay(logs, data.items).map((day) => dayRow(day, L.isDayOpen(day.date, newest, openDays)))
-    );
+    // The server dates a wear in UTC, so "today" is read the same way.
+    const today = new Date().toISOString().slice(0, 10);
+    el.history.replaceChildren(...L.groupByDay(logs, data.items).map((day) => dayBlock(day, today)));
   }
 
   // ---------- Loading and errors ----------

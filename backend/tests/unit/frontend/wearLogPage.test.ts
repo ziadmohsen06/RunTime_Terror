@@ -238,7 +238,8 @@ describe('WearLogLogic history blocks', () => {
     ['2026-12-31', '2027-01-01', 1, 'Yesterday \u00b7 1 item'],
     ['2026-02-28', '2026-03-01', 1, 'Yesterday \u00b7 1 item'],
   ])('under %s, seen on %s with %i worn, writes "%s"', (date, today, count, text) => {
-    expect(logic.dayMeta(date, today, count)).toBe(text);
+    // The number and its word are joined by a non-breaking space, so the narrow column wraps after the dot.
+    expect(logic.dayMeta(date, today, count)).toBe(text.replace(/ (items?)$/, ' $1'));
   });
 });
 
