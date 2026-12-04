@@ -348,8 +348,11 @@ describe('closet card layout', () => {
 
   it('treats a photo that fails, or "loads" with no pixels, as broken, and draws the card compact', () => {
     const js = read('items.js');
-    expect(js).toMatch(/addEventListener\('error', markBroken\)/);
-    expect(js).toMatch(/addEventListener\('load', \(\) => \{\s*if \(image\.naturalWidth === 0\) markBroken\(\);/);
+    // The error and zero-pixel checks live in item-photo.js (shared with the wear history).
+    expect(js).toContain('onBroken: markBroken');
+    const helper = read('item-photo.js');
+    expect(helper).toMatch(/addEventListener\('error', broken\)/);
+    expect(helper).toMatch(/addEventListener\('load', \(\) => \{\s*if \(image\.naturalWidth === 0\) broken\(\);/);
     expect(js).toMatch(/brokenPhotos\.add\(item\.id\);\s*renderItems\(\);/);
     expect(js).not.toContain('innerHTML');
   });

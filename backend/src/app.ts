@@ -62,6 +62,7 @@ export function createApp(options: CreateAppOptions = {}) {
     secret: jwtSecret,
     db: options.db,
     hashRounds: Number(process.env.BCRYPT_ROUNDS) || undefined,
+    clock: options.clock,
   });
   app.use('/auth', auth.router);
 

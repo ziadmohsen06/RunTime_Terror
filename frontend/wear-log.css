@@ -3,39 +3,123 @@
 /* Date and outfit fields stay a readable width instead of stretching across the card. */
 .wear-form-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); }
 
-/* Item picker: small selectable cards, like the closet grid but compact. */
+/* "Pick items": the picker on the left, the outfit being logged on the right. */
+.wear-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 899px) {
+  .wear-panes { grid-template-columns: minmax(0, 1fr); }
+}
+/* display rules would override the hidden attribute, so hide these explicitly. */
+.wear-panes[hidden],
+#pickedDate[hidden] { display: none; }
+
+.wear-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 14px; }
+.wear-toolbar .chip-row { margin: 0; }
+#pickedDate { width: auto; }
+
 .wear-pick-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
-/* display: grid above would override the hidden attribute, so hide it explicitly. */
-.wear-pick-grid[hidden] { display: none; }
+@media (max-width: 720px) {
+  .wear-pick-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.wear-pick-grid > .state,
+.wear-pick-grid > .notice { grid-column: 1 / -1; }
 
 .wear-pick {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0;
-  padding: 12px;
+  flex-direction: column;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 8px;
   border: 1.5px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   transition: border-color 140ms ease-out, background-color 140ms ease-out, transform 140ms ease-out;
 }
 .wear-pick:hover { transform: translateY(-2px); }
-.wear-pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft-bg); }
-.wear-pick input { width: auto; margin-top: 3px; accent-color: var(--accent); }
-.wear-pick strong { display: block; font-weight: 600; }
-.wear-pick span { font-size: 13px; color: var(--muted); }
+.wear-pick[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); background: var(--accent-soft-bg); }
+.wear-pick-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--nav-hover);
+}
+.wear-pick-name,
+.wear-pick-meta { display: block; overflow-wrap: anywhere; }
+.wear-pick-name { margin-top: 6px; font-weight: 600; }
+.wear-pick-meta { font-size: 13px; color: var(--muted); }
+.wear-pick-check {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 14px;
+}
+.wear-pick[aria-checked="true"] .wear-pick-check { display: grid; }
 
-/* Stats: four small cards side by side, wrapping on narrow screens. */
+/* The live outfit. The log button stays full width at the bottom. */
+.wear-summary {
+  padding: 14px 16px;
+  border: 1.5px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.wear-summary h3 { margin: 0; }
+.wear-selected { margin: 8px 0 12px; padding: 0; list-style: none; }
+.wear-selected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.wear-selected-row span { min-width: 0; overflow-wrap: anywhere; }
+.wear-remove {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.wear-remove:hover { background: var(--nav-hover); color: var(--text); }
+.wear-summary .btn { width: 100%; }
+#outfitPanel .btn { margin-top: 14px; }
+
+/* Stats: three equal cards that fill the row; one column on phones and narrow windows. */
 .wear-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+@media (max-width: 900px) {
+  .wear-stats { grid-template-columns: minmax(0, 1fr); }
 }
 .wear-stat {
   padding: 14px 16px;
@@ -50,8 +134,8 @@
 /* Counts and dates sit in rows, so their digits line up. */
 .wear-count,
 .wear-date,
+.wear-day-meta,
 .wear-figure { font-variant-numeric: tabular-nums; }
-.wear-date { color: var(--muted); font-size: 13px; min-width: 92px; }
 
 .wear-week {
   display: grid;
@@ -62,10 +146,59 @@
 .wear-figure-label { font-size: 12px; color: var(--muted); }
 .wear-range { font-size: 13px; color: var(--muted); margin-bottom: 10px; }
 
-.wear-names { display: flex; flex-wrap: wrap; gap: 6px; }
-.wear-name {
-  padding: 2px 10px;
-  border-radius: 999px;
+/* History: one block per day (date on the left, photos on the right), split by thin lines. */
+.wear-day {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.wear-day:last-child { border-bottom: 0; padding-bottom: 0; }
+.wear-date { margin: 0; font: 600 14px var(--font-body); }
+.wear-day .wear-day-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+.wear-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 140px));
+  justify-content: start;
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 1024px) {
+  .wear-thumbs { grid-template-columns: repeat(3, minmax(0, 140px)); }
+}
+@media (max-width: 720px) {
+  .wear-thumbs { grid-template-columns: repeat(2, minmax(0, 140px)); }
+}
+.wear-thumb { min-width: 0; }
+.wear-thumb-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
   background: var(--nav-hover);
-  font-size: 13px;
+}
+/* No photo, or a broken one: the same tinted category icon as on the Closet page. Both the picker
+   and the history use it; it comes after the photo rules so that its colors win. */
+.wear-icon-tile {
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+}
+.wear-icon-tile svg { width: 44%; height: 44%; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wear-pick[aria-checked="true"] .wear-icon-tile { background: var(--surface); }
+.wear-thumb-name {
+  display: block;
+  margin-top: 6px;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--muted);
 }

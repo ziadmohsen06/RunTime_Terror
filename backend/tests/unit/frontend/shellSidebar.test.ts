@@ -18,6 +18,19 @@ function loadShell() {
   return sandbox.Shell;
 }
 
+describe('Shell.initialOf', () => {
+  const Shell = loadShell();
+
+  it.each([
+    [{ name: ' sara ', email: 'x@example.com' }, 'S'],
+    [{ name: '', email: 'omar@example.com' }, 'O'],
+    [{ email: 'omar@example.com' }, 'O'],
+    [{}, '?'],
+  ])('gives the first letter of %j: "%s"', (user, letter) => {
+    expect(Shell.initialOf(user)).toBe(letter);
+  });
+});
+
 describe('sidebar', () => {
   const shell = read('shell.js');
   const theme = read('theme.css');

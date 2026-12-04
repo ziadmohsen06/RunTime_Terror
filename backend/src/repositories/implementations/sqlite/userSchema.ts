@@ -7,8 +7,10 @@ export function initUserSchema(db: Database.Database): void {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL DEFAULT '',
       email TEXT NOT NULL UNIQUE,
-      password_hash TEXT NOT NULL
+      password_hash TEXT NOT NULL,
+      avatar_url TEXT
     );
   `);
   addColumnIfMissing(db, 'users', 'name', "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing(db, 'users', 'avatar_url', 'TEXT');
 }

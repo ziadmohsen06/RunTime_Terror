@@ -1,13 +1,13 @@
 import fs from 'fs';
 import path from 'path';
 
-// The profile icon in the top right corner of every logged-in page (frontend/shell.js, theme.css).
-// For now it is only an icon (a profile page may come later): not a button, not a focus stop, no
-// popup. The shell is only mounted on pages with <main class="main">, so the login page never gets it.
+// The profile button in the top right corner of every logged-in page (frontend/shell.js, theme.css).
+// It opens the account pop-up (profile.js, tested in profilePopup.test.ts). The shell is only mounted
+// on pages with <main class="main">, so the login page never gets it.
 const frontendDir = path.resolve(__dirname, '../../../../frontend');
 const read = (name: string) => fs.readFileSync(path.join(frontendDir, name), 'utf8');
 
-describe('profile icon', () => {
+describe('profile button', () => {
   const shell = read('shell.js');
   const theme = read('theme.css');
   const mount = shell.slice(shell.indexOf('function mountShell()'), shell.indexOf('window.Shell ='));
@@ -30,33 +30,31 @@ describe('profile icon', () => {
     }
   });
 
-  it('is not a button and not a focus stop', () => {
-    expect(profile).toContain("const avatar = document.createElement('span');");
-    expect(profile).not.toMatch(/createElement\('button'\)|createElement\('a'\)/);
-    expect(profile).not.toMatch(/tabIndex|tabindex/);
+  it('is a real button, so the keyboard can open the account pop-up', () => {
+    expect(profile).toContain("const avatar = document.createElement('button');");
+    expect(profile).toContain("avatar.type = 'button';");
+    expect(profile).toContain("avatar.setAttribute('aria-haspopup', 'dialog');");
+    expect(profile).toContain("avatar.setAttribute('aria-expanded', 'false');");
   });
 
-  it('is an image to screen readers, labelled with the name ("My account" without one)', () => {
-    expect(profile).toContain("avatar.setAttribute('role', 'img');");
+  it('is labelled with the name ("My account" without one)', () => {
     expect(profile).toContain("avatar.setAttribute('aria-label', displayName ? 'Account: ' + displayName : 'My account');");
     expect(profile).toMatch(/const displayName = String\(user\.name \|\| ''\)\.trim\(\);/);
     expect(profile).toContain('avatar.textContent = initialOf(user);');
   });
 
-  it('has no popup, no click or key handlers, no tooltip and never the email', () => {
-    expect(profile).not.toMatch(/addEventListener/);
-    expect(profile).not.toMatch(/aria-haspopup|aria-expanded|aria-controls|profileMenu|\.hidden/);
+  it('has no tooltip, never shows the email on the button and never injects HTML', () => {
     expect(profile).not.toMatch(/\.title\s*=|'title'/);
     expect(profile).not.toContain('email');
     expect(shell).not.toContain('innerHTML');
-    expect(theme).not.toContain('.profile-menu');
     // Only the initial may fall back to the email's first letter.
     expect(shell.slice(shell.indexOf('function initialOf'), shell.indexOf('function buildProfile'))).toContain('user.email');
   });
 
-  it('does not look clickable: default cursor, no hover, press or focus styles', () => {
-    expect(profileCss).toMatch(/\.profile-avatar \{[^}]*width: 36px;[^}]*height: 36px;[^}]*border-radius: 50%;[^}]*cursor: default;/);
-    expect(profileCss).not.toMatch(/:hover|:active|:focus/);
+  it('looks clickable: pointer cursor, hover and press styles', () => {
+    expect(profileCss).toMatch(/\.profile-avatar \{[^}]*width: 36px;[^}]*height: 36px;[^}]*border-radius: 50%;[^}]*cursor: pointer;/);
+    expect(profileCss).toMatch(/\.profile-avatar:hover \{/);
+    expect(profileCss).toMatch(/\.profile-avatar:active \{ transform: scale\(0\.97\); \}/);
   });
 
   it('uses theme colors only, so it follows dark mode', () => {

@@ -8,16 +8,14 @@
   <link rel="stylesheet" href="theme.css">
   <script src="auth.js"></script>
   <script src="shell.js"></script>
+  <script src="profile-logic.js"></script>
+  <script src="profile.js"></script>
   <script src="outfits.js" defer></script>
 
   <style>
     /* Scoped to this page: sticky jump bar, suggestion cards, builder picker and saved list. */
     html { scroll-padding-top: 64px; }
     .jump { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 8px 0; margin: -8px 0 12px; }
-    .tabs { display: inline-flex; gap: 4px; padding: 4px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); max-width: 100%; overflow-x: auto; }
-    .tabs button { padding: 7px 14px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: 600 14px var(--font-body); cursor: pointer; white-space: nowrap; transition: background-color 140ms ease-out, color 140ms ease-out; }
-    .tabs button:hover { background: var(--nav-hover); }
-    .tabs button[aria-current="true"] { background: var(--accent); color: var(--on-accent); }
     section.card { scroll-margin-top: 64px; }
     .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
     .section-head h2 { margin: 0; }
