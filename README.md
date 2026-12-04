@@ -50,10 +50,14 @@ server as the API, so one command runs everything and open http://localhost:3000
 | `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
-| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. |
+| `wear-log.html` | Wear log | Log what you wore, see most/least worn and a weekly summary. History is one row per day; open a row to see every item. |
 | `recurring.html` | Recurring tasks | Weekly tasks, this week's occurrences and reminders. |
 
 `index.html` only redirects to `items.html`, so old links keep working.
+
+**Account pop-up.** The round button at the top right of every logged-in page shows who is signed
+in and lets you change your email or password (`profile-logic.js`, `profile.js`; load both after
+`shell.js` on a new page).
 
 **Design system.** Every page uses `theme.css` (calm teal, light and dark, all colors as CSS
 variables) and `shell.js` (sidebar, theme toggle, `Shell.toast` and `Shell.statusChip`). Pages
@@ -78,8 +82,8 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 52 suites and 779 tests (unit, contract, page logic and API end to
-end with supertest). `npm run test:coverage` reports about 97% of statements and 91% of
+`cd backend && npm test` runs 65 suites and 1,108 tests (unit, contract, page logic and API end to
+end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
 `-wearlog.md` and `-recurring.md`. Pages were also driven in a real browser in light and dark
@@ -126,9 +130,15 @@ back to the login page when the token is missing or expired.
 | --- | --- | --- |
 | `POST /auth/register` | `{ "email": "a@b.com", "password": "at least 8 characters", "name": "optional" }` | 201 and `{ id, name, email }`; 400 for a bad email or a short password; 409 if the email is taken |
 | `POST /auth/login` | `{ email, password }` | 200 and `{ token, user }`; 401 for a wrong password or an unknown email (same message for both) |
+| `GET /auth/me` (token) | — | 200 and `{ id, email }` |
+| `PATCH /auth/me` (token) | `{ "currentPassword": "...", "email": "optional", "newPassword": "optional" }` | 200 and `{ id, email }`; 400 for a bad email, a short new password or nothing to change; 403 for a wrong current password; 409 if another user has the email; 429 after 5 wrong passwords in 15 minutes |
 
 Every other route needs the token: a missing, invalid, tampered or expired token gets 401.
-`/auth/*`, `/health` and the static pages are public.
+`/auth/register`, `/auth/login`, `/health` and the static pages are public.
+
+`PATCH /auth/me` only ever changes the user named in the token. The token holds the user id, not
+the email, so you stay logged in after changing your email. A wrong current password is 403, not
+401, because the pages treat 401 as an expired session.
 
 ### How other modules use it
 
@@ -147,7 +157,9 @@ Every other route needs the token: a missing, invalid, tampered or expired token
   have accounts.
 - The token algorithm is pinned (HS256). A changed payload, a different secret or an expired token
   is rejected.
-- The `users` table has `id`, `email` (unique) and `password_hash`. `initUserSchema` creates it.
+- The `users` table has `id`, `name`, `email` (unique) and `password_hash`. `initUserSchema` creates it.
+- A changed email or password follows the same rules as registration. The wrong-password count is
+  kept in memory, so it is forgotten when the server restarts.
 
 ### Design
 
@@ -164,7 +176,8 @@ Every other route needs the token: a missing, invalid, tampered or expired token
   client and the page checks).
 - Contract: `tests/unit/contracts/userRepositories.contract.test.ts`.
 - E2E: `tests/e2e/auth.e2e.test.ts` (register, login, 401 on every protected area, bad, tampered and
-  expired tokens, users only see their own data).
+  expired tokens, users only see their own data) and `tests/e2e/authMe.e2e.test.ts` (see and change
+  your own account, in memory and on SQLite).
 
 ## Items module
 
@@ -454,7 +467,8 @@ Write a class that implements `MatchingRule`, then add it to `createDefaultRules
 ## Wear Log module
 
 Lets a user log what they wore (a saved outfit, or items, and a date) and shows wear stats: most worn,
-least worn, items not worn in the last 90 days, and a summary of the current week.
+least worn, items not worn in the last 90 days, and a summary of the current week. The page shows
+most worn, least worn and this week; the 90-day list is available from the API only.
 Logs are stored in SQLite when the server runs.
 
 User story: As a user, I want to log what I wear and see my wear stats, so that I know
@@ -551,3 +565,5 @@ declarative code is used for lookups and data shaping (fabric and matching table
 - Item photos are stored as a URL only; there is no file upload.
 - Reminders are in-app only (no email or push).
 - Passwords are hashed and requests use a signed token; there is no password reset or token refresh.
+  Changing the password does not sign out other sessions: their tokens work until they expire (1 hour).
+- Only `PATCH /auth/me` limits password guesses; `POST /auth/login` has no limit.
