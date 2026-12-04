@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
-import { NewUser, User } from '../../domain/entities/User';
+import { NewUser, User, UserChanges } from '../../domain/entities/User';
+import { ConflictError } from '../../domain/errors/ConflictError';
 import { IUserRepository } from '../interfaces/IUserRepository';
 
 interface UserRow {
@@ -32,5 +33,21 @@ export class SqliteUserRepository implements IUserRepository {
   async findById(id: number): Promise<User | null> {
     const row = this.db.prepare('SELECT * FROM users WHERE id = ?').get(id) as UserRow | undefined;
     return row ? mapUser(row) : null;
+  }
+
+  async update(id: number, changes: UserChanges): Promise<User | null> {
+    try {
+      // COALESCE keeps the stored value for a field that is not being changed.
+      this.db
+        .prepare('UPDATE users SET email = COALESCE(?, email), password_hash = COALESCE(?, password_hash) WHERE id = ?')
+        .run(changes.email ?? null, changes.passwordHash ?? null, id);
+    } catch (error) {
+      // The UNIQUE column is the last guard when two people ask for one email at the same time.
+      if ((error as { code?: string }).code === 'SQLITE_CONSTRAINT_UNIQUE') {
+        throw new ConflictError('Email is already registered');
+      }
+      throw error;
+    }
+    return this.findById(id);
   }
 }
