@@ -47,10 +47,6 @@
     return count + (count === 1 ? ' time' : ' times');
   }
 
-  function lastWornLabel(lastWornOn) {
-    return lastWornOn ? 'Last worn ' + lastWornOn : 'Never worn';
-  }
-
   function sentence(text) {
     const trimmed = String(text || '').trim();
     if (!trimmed) return '';
@@ -85,7 +81,6 @@
     filterHistory,
     describeLog,
     timesLabel,
-    lastWornLabel,
     describeError,
   };
 })();

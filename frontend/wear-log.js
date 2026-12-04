@@ -15,7 +15,6 @@
     logButton: document.getElementById('logButton'),
     mostWorn: document.getElementById('mostWorn'),
     leastWorn: document.getElementById('leastWorn'),
-    notWorn: document.getElementById('notWorn'),
     weekly: document.getElementById('weekly'),
     historyChips: document.getElementById('historyChips'),
     history: document.getElementById('history'),
@@ -163,7 +162,6 @@
     const stats = data.stats;
     fillList(el.mostWorn, stats.mostWorn, (u) => L.timesLabel(u.count), 'Nothing logged yet.');
     fillList(el.leastWorn, stats.leastWorn, (u) => L.timesLabel(u.count), 'No clothes yet.');
-    fillList(el.notWorn, stats.notWornIn90Days, (u) => L.lastWornLabel(u.lastWornOn), 'You wore everything recently.');
 
     const week = stats.weeklySummary;
     const grid = h('div', 'wear-week');
@@ -230,7 +228,7 @@
     retry.addEventListener('click', load);
     box.appendChild(retry);
     el.itemPicker.replaceChildren(box);
-    for (const target of [el.mostWorn, el.leastWorn, el.notWorn, el.weekly, el.history]) target.replaceChildren();
+    for (const target of [el.mostWorn, el.leastWorn, el.weekly, el.history]) target.replaceChildren();
   }
 
   async function refresh() {

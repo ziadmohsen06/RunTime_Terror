@@ -31,11 +31,14 @@
 .wear-pick strong { display: block; font-weight: 600; }
 .wear-pick span { font-size: 13px; color: var(--muted); }
 
-/* Stats: four small cards side by side, wrapping on narrow screens. */
+/* Stats: three equal cards that fill the row; one column on phones and narrow windows. */
 .wear-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
+}
+@media (max-width: 900px) {
+  .wear-stats { grid-template-columns: minmax(0, 1fr); }
 }
 .wear-stat {
   padding: 14px 16px;
