@@ -38,18 +38,38 @@ describe.each(Object.entries(apps))('Account API (E2E, %s)', (_storage, makeApp)
     expect((await request(app).get('/auth/me').set('Authorization', 'Bearer nope')).status).toBe(401);
   });
 
-  it('GET returns exactly id and email', async () => {
+  const account = (user: TestUser, changes: object = {}) => ({
+    id: user.id,
+    email: user.email,
+    name: '',
+    avatarUrl: null,
+    ...changes,
+  });
+
+  it('GET returns exactly id, email, name and picture link', async () => {
     const res = await me(sara);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: sara.id, email: 'sara@example.com' });
+    expect(res.body).toEqual(account(sara));
+  });
+
+  it('PATCH sets and clears the name and the picture link', async () => {
+    const set = await patch(sara, { name: 'Sara', avatarUrl: 'https://x.test/me.png', currentPassword: PASSWORD });
+    expect(set.status).toBe(200);
+    expect(set.body).toEqual(account(sara, { name: 'Sara', avatarUrl: 'https://x.test/me.png' }));
+    expect((await me(sara)).body).toEqual(set.body);
+
+    const cleared = await patch(sara, { avatarUrl: '', currentPassword: PASSWORD });
+    expect(cleared.body).toEqual(account(sara, { name: 'Sara' }));
+    await patch(sara, { avatarUrl: 'http://x.test/me.png', currentPassword: PASSWORD });
+    expect((await patch(sara, { avatarUrl: null, currentPassword: PASSWORD })).body.avatarUrl).toBeNull();
   });
 
   it('PATCH changes the email; the same token still works and the new email logs in', async () => {
     const res = await patch(sara, { email: 'new@example.com', currentPassword: PASSWORD });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: sara.id, email: 'new@example.com' });
+    expect(res.body).toEqual(account(sara, { email: 'new@example.com' }));
     expect((await me(sara)).body.email).toBe('new@example.com');
     expect((await login('new@example.com', PASSWORD)).status).toBe(200);
     expect((await login('sara@example.com', PASSWORD)).status).toBe(401);
@@ -59,7 +79,7 @@ describe.each(Object.entries(apps))('Account API (E2E, %s)', (_storage, makeApp)
     const res = await patch(sara, { newPassword: 'brand-new-pass', currentPassword: PASSWORD });
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: sara.id, email: 'sara@example.com' });
+    expect(res.body).toEqual(account(sara));
     expect((await login('sara@example.com', 'brand-new-pass')).status).toBe(200);
     expect((await login('sara@example.com', PASSWORD)).status).toBe(401);
   });
@@ -80,6 +100,12 @@ describe.each(Object.entries(apps))('Account API (E2E, %s)', (_storage, makeApp)
     ['a weak new password', { newPassword: 'short', currentPassword: PASSWORD }],
     ['a new password that is not text', { newPassword: 12345678, currentPassword: PASSWORD }],
     ['nothing to change', { currentPassword: PASSWORD }],
+    ['a javascript: picture link', { avatarUrl: 'javascript:alert(1)', currentPassword: PASSWORD }],
+    ['a data: picture link', { avatarUrl: 'data:image/png;base64,AAAA', currentPassword: PASSWORD }],
+    ['a file: picture link', { avatarUrl: 'file:///c:/a.png', currentPassword: PASSWORD }],
+    ['a picture link that is too long', { avatarUrl: 'https://x.test/' + 'a'.repeat(2048), currentPassword: PASSWORD }],
+    ['a picture link that is not text', { avatarUrl: 5, currentPassword: PASSWORD }],
+    ['a name that is not text', { name: null, currentPassword: PASSWORD }],
   ])('answers 400 for %s', async (_name, body) => {
     const res = await patch(sara, body);
 
@@ -99,12 +125,16 @@ describe.each(Object.entries(apps))('Account API (E2E, %s)', (_storage, makeApp)
       id: sara.id,
       userId: sara.id,
       email: 'taken-over@example.com',
+      name: 'Intruder',
+      avatarUrl: 'https://x.test/intruder.png',
       newPassword: 'omar-new-pass',
       currentPassword: PASSWORD,
     });
 
-    expect(res.body).toEqual({ id: omar.id, email: 'taken-over@example.com' });
-    expect((await me(sara)).body).toEqual({ id: sara.id, email: 'sara@example.com' });
+    expect(res.body).toEqual(
+      account(omar, { email: 'taken-over@example.com', name: 'Intruder', avatarUrl: 'https://x.test/intruder.png' })
+    );
+    expect((await me(sara)).body).toEqual(account(sara));
     expect((await login('sara@example.com', PASSWORD)).status).toBe(200);
     expect((await login('sara@example.com', 'omar-new-pass')).status).toBe(401);
   });

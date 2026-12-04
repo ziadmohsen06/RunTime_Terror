@@ -30,11 +30,14 @@ describe('AuthService account', () => {
     omarId = (await auth.register('omar@example.com', 'secret456')).id;
   });
 
-  const change = (changes: { email?: string; newPassword?: string }, currentPassword = 'secret123') =>
+  const change = (
+    changes: { email?: string; newPassword?: string; name?: string; avatarUrl?: string | null },
+    currentPassword = 'secret123'
+  ) =>
     auth.updateAccount(saraId, { ...changes, currentPassword });
 
-  it('returns only the id and email', async () => {
-    expect(await auth.getAccount(saraId)).toEqual({ id: saraId, email: 'sara@example.com' });
+  it('returns the id, email, name and picture link, never the password hash', async () => {
+    expect(await auth.getAccount(saraId)).toEqual({ id: saraId, email: 'sara@example.com', name: 'Sara', avatarUrl: null });
   });
 
   it('treats a token for a user that no longer exists as not signed in', async () => {
@@ -44,8 +47,13 @@ describe('AuthService account', () => {
     );
   });
 
-  it('changes the email, trimmed and lowercased, and returns only id and email', async () => {
-    expect(await change({ email: '  New@Example.COM ' })).toEqual({ id: saraId, email: 'new@example.com' });
+  it('changes the email, trimmed and lowercased, and returns the account', async () => {
+    expect(await change({ email: '  New@Example.COM ' })).toEqual({
+      id: saraId,
+      email: 'new@example.com',
+      name: 'Sara',
+      avatarUrl: null,
+    });
     await expect(auth.login('new@example.com', 'secret123')).resolves.toBeDefined();
     await expect(auth.login('sara@example.com', 'secret123')).rejects.toThrow(UnauthorizedError);
   });
@@ -59,10 +67,51 @@ describe('AuthService account', () => {
     await expect(auth.login('sara@example.com', 'secret123')).rejects.toThrow(UnauthorizedError);
   });
 
-  it('keeps the name', async () => {
+  it('keeps the name when it is not being changed', async () => {
     await change({ email: 'new@example.com', newPassword: 'brand-new-pass' });
 
     expect((await users.findById(saraId))!.name).toBe('Sara');
+  });
+
+  it('changes the name (trimmed) and the picture link, and can clear both', async () => {
+    expect(await change({ name: '  Sara Ali ', avatarUrl: ' https://x.test/me.png ' })).toMatchObject({
+      name: 'Sara Ali',
+      avatarUrl: 'https://x.test/me.png',
+    });
+    expect(await change({ avatarUrl: 'http://x.test/me.png' })).toMatchObject({ avatarUrl: 'http://x.test/me.png' });
+    expect(await change({ name: ' ', avatarUrl: '  ' })).toMatchObject({ name: '', avatarUrl: null });
+    await change({ avatarUrl: 'https://x.test/me.png' });
+    expect(await change({ avatarUrl: null })).toMatchObject({ avatarUrl: null });
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'JavaScript://x.test/%0aalert(1)',
+    'data:image/png;base64,AAAA',
+    'file:///etc/passwd',
+    'ftp://x.test/a.png',
+    '//x.test/a.png',
+    'http:x.test/a.png',
+    'https://',
+    'not a link',
+  ])('refuses the picture link "%s"', async (avatarUrl) => {
+    const error = await change({ avatarUrl }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ValidationError);
+    expect(error.message).toBe('Enter a link that starts with http:// or https://');
+    expect((await users.findById(saraId))!.avatarUrl).toBeNull();
+  });
+
+  it('allows a picture link of 2048 characters and refuses 2049', async () => {
+    const link = (length: number) => 'https://x.test/' + 'a'.repeat(length - 'https://x.test/'.length);
+
+    await expect(change({ avatarUrl: link(2048) })).resolves.toBeDefined();
+    await expect(change({ avatarUrl: link(2049) })).rejects.toThrow('The picture link can be at most 2048 characters');
+  });
+
+  it('needs the current password for a name or picture change too', async () => {
+    await expect(change({ name: 'Mallory' }, 'wrong-pass')).rejects.toThrow(ForbiddenError);
+    await expect(change({ avatarUrl: 'https://x.test/a.png' }, 'wrong-pass')).rejects.toThrow(ForbiddenError);
   });
 
   it('refuses a wrong current password with 403 and changes nothing', async () => {
@@ -80,7 +129,7 @@ describe('AuthService account', () => {
     ['an empty email', { email: '   ' }, 'A valid email is required'],
     ['a short new password', { newPassword: 'short' }, 'Password must be at least 8 characters'],
     ['an empty new password', { newPassword: '' }, 'Password must be at least 8 characters'],
-    ['nothing to change', {}, 'Provide a new email or a new password'],
+    ['nothing to change', {}, 'Provide something to change'],
   ])('refuses %s with the registration rules', async (_name, changes, message) => {
     const error = await change(changes).catch((e) => e);
 
