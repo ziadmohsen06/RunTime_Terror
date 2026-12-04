@@ -7,7 +7,7 @@ export class InMemoryUserRepository implements IUserRepository {
   private nextId = 1;
 
   async create(newUser: NewUser): Promise<User> {
-    const user: User = { ...newUser, id: this.nextId++ };
+    const user: User = { ...newUser, avatarUrl: newUser.avatarUrl ?? null, id: this.nextId++ };
     this.users.push(user);
     return user;
   }
@@ -29,9 +29,12 @@ export class InMemoryUserRepository implements IUserRepository {
     const current = this.users[index];
     // A new object, so a user read earlier does not change under the caller.
     this.users[index] = {
-      ...current,
+      id: current.id,
+      name: changes.name ?? current.name,
       email: changes.email ?? current.email,
       passwordHash: changes.passwordHash ?? current.passwordHash,
+      // null is a real value here (remove the picture), so only "left out" keeps the old one.
+      avatarUrl: changes.avatarUrl === undefined ? current.avatarUrl : changes.avatarUrl,
     };
     return this.users[index];
   }

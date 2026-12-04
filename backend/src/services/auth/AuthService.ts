@@ -31,10 +31,32 @@ function requireStrongPassword(password: string): void {
   }
 }
 
+const MAX_AVATAR_URL_LENGTH = 2048;
+
+// '' or null removes the picture. Anything else must be a full http or https address, so a
+// javascript:, data: or file: link can never be stored.
+function normalizeAvatarUrl(value: string | null): string | null {
+  const link = (value ?? '').trim();
+  if (!link) return null;
+  if (link.length > MAX_AVATAR_URL_LENGTH) {
+    throw new ValidationError(`The picture link can be at most ${MAX_AVATAR_URL_LENGTH} characters`);
+  }
+  if (!/^https?:\/\//i.test(link) || !URL.canParse(link)) {
+    throw new ValidationError('Enter a link that starts with http:// or https://');
+  }
+  return link;
+}
+
 export interface AccountChanges {
   currentPassword: string;
   email?: string;
   newPassword?: string;
+  name?: string;
+  avatarUrl?: string | null;
+}
+
+function toAccount({ id, email, name, avatarUrl }: User): Account {
+  return { id, email, name, avatarUrl };
 }
 
 function toPublicUser({ id, name, email }: User): PublicUser {
@@ -74,8 +96,7 @@ export class AuthService {
   }
 
   async getAccount(userId: number): Promise<Account> {
-    const { id, email } = await this.requireUser(userId);
-    return { id, email };
+    return toAccount(await this.requireUser(userId));
   }
 
   // userId comes from the token, never from the request body, so people can only change themselves.
@@ -83,12 +104,15 @@ export class AuthService {
   async updateAccount(userId: number, changes: AccountChanges): Promise<Account> {
     const { currentPassword, newPassword } = changes;
     const email = changes.email === undefined ? undefined : normalizeEmail(changes.email);
-    if (email === undefined && newPassword === undefined) {
-      throw new ValidationError('Provide a new email or a new password');
+    const name = changes.name?.trim(); // the same trimming as registration
+    if ([email, newPassword, name, changes.avatarUrl].every((value) => value === undefined)) {
+      throw new ValidationError('Provide something to change');
     }
     if (email !== undefined) requireValidEmail(email);
     if (newPassword !== undefined) requireStrongPassword(newPassword);
+    const avatarUrl = changes.avatarUrl === undefined ? undefined : normalizeAvatarUrl(changes.avatarUrl);
 
+    // Every change needs the current password, including name and picture.
     const user = await this.requireUser(userId);
     this.limiter.take(userId);
     // 403, not 401: the caller is signed in, and the page treats a 401 as an expired session.
@@ -105,9 +129,9 @@ export class AuthService {
       }
     }
     const passwordHash = newPassword === undefined ? undefined : await this.hasher.hash(newPassword);
-    const updated = await this.users.update(userId, { email, passwordHash });
+    const updated = await this.users.update(userId, { email, passwordHash, name, avatarUrl });
     if (!updated) throw new UnauthorizedError('Authentication required');
-    return { id: updated.id, email: updated.email };
+    return toAccount(updated);
   }
 
   // A valid token for an account that is gone counts as not signed in.

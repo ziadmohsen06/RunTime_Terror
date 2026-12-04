@@ -12,9 +12,9 @@ function credentialsFrom(body: unknown): { email: string; password: string } {
   return { email, password };
 }
 
-// Only these three fields are read; anything else in the body (such as an id) is ignored.
+// Only these five fields are read; anything else in the body (such as an id) is ignored.
 function accountChangesFrom(body: unknown): AccountChanges {
-  const { email, newPassword, currentPassword } = (body ?? {}) as Record<string, unknown>;
+  const { email, newPassword, currentPassword, name, avatarUrl } = (body ?? {}) as Record<string, unknown>;
   if (typeof currentPassword !== 'string' || currentPassword === '') {
     throw new ValidationError('Current password is required');
   }
@@ -24,7 +24,13 @@ function accountChangesFrom(body: unknown): AccountChanges {
   if (newPassword !== undefined && typeof newPassword !== 'string') {
     throw new ValidationError('New password must be text');
   }
-  return { currentPassword, email, newPassword };
+  if (name !== undefined && typeof name !== 'string') {
+    throw new ValidationError('Name must be text');
+  }
+  if (avatarUrl !== undefined && avatarUrl !== null && typeof avatarUrl !== 'string') {
+    throw new ValidationError('The picture link must be text');
+  }
+  return { currentPassword, email, newPassword, name, avatarUrl };
 }
 
 export class AuthController {
