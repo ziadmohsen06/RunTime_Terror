@@ -46,9 +46,24 @@ describe('wear-log.html', () => {
 
   // US-W4, US-W5, US-W6, US-W7: stats and history each have their own section.
   it('has a section for each stat and for the history', () => {
-    for (const id of ['mostWorn', 'leastWorn', 'notWorn', 'weekly', 'historyChips', 'history']) {
+    for (const id of ['mostWorn', 'leastWorn', 'weekly', 'historyChips', 'history']) {
       expect(html).toContain(`id="${id}"`);
     }
+  });
+
+  // The "Not worn in 90 days" card was removed from the page; three stat cards are left.
+  it('shows exactly three stat cards and no "Not worn in 90 days" card', () => {
+    expect(html.match(/class="wear-stat"/g)).toHaveLength(3);
+    expect(html).not.toMatch(/Not worn in 90 days|id="notWorn"/);
+    for (const file of ['wear-log.js', 'wear-log-logic.js']) {
+      expect(read(file)).not.toMatch(/notWorn|lastWornLabel/);
+    }
+  });
+
+  it('gives the three stat cards equal columns that fill the row, and one column on phones', () => {
+    const css = read('wear-log.css');
+    expect(css).toMatch(/\.wear-stats \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/@media \(max-width: 900px\) \{\s*\.wear-stats \{ grid-template-columns: minmax\(0, 1fr\); \}/);
   });
 
   it('loads the page logic before the page script', () => {
@@ -173,12 +188,6 @@ describe('WearLogLogic labels', () => {
     expect(logic.timesLabel(0)).toBe('0 times');
     expect(logic.timesLabel(1)).toBe('1 time');
     expect(logic.timesLabel(5)).toBe('5 times');
-  });
-
-  // US-W5: an item never worn says so; otherwise the last date is shown.
-  it('explains why an item is in the not-worn list', () => {
-    expect(logic.lastWornLabel(null)).toBe('Never worn');
-    expect(logic.lastWornLabel('2026-07-01')).toBe('Last worn 2026-07-01');
   });
 });
 
