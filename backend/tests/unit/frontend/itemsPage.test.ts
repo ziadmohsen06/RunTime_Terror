@@ -28,7 +28,7 @@ describe('items.html', () => {
 
   // US-I11: fixed categories in a dropdown, the same list in the add form and the filter.
   it('has a fixed category dropdown in the add form', () => {
-    expect(options(html, 'category').map((o) => o.label)).toEqual(['Choose category', 'Tops', 'Bottoms', 'Jackets', 'Shoes']);
+    expect(options(html, 'category').map((o) => o.label)).toEqual(['Choose category', 'Tops', 'Bottoms', 'Dresses', 'Jackets', 'Shoes', 'Accessories']);
   });
 
   it('uses the same categories in the filter, plus "All categories"', () => {
@@ -38,15 +38,17 @@ describe('items.html', () => {
     expect(filter.slice(1)).toEqual(add);
   });
 
-  it('has a season dropdown in the filter with the same seasons as the add form', () => {
+  it('has a season dropdown in the filter with the four seasons; "All seasons" is the only reset', () => {
     const add = options(html, 'season').filter((o) => o.value);
     const filter = options(html, 'filterSeason');
     expect(filter[0]).toEqual({ value: '', label: 'All seasons' });
-    expect(filter.slice(1)).toEqual(add);
+    expect(filter.slice(1)).toEqual(add.filter((o) => o.value !== 'All Season'));
+    expect(filter.map((o) => o.value)).not.toContain('All Season');
+    expect(add.map((o) => o.value)).toContain('All Season');
   });
 
   // US-I9 / US-I10: the edit toggle for multi-select delete, and the form reused for editing.
-  it('has an Edit button in the My items header and the controls for selecting and deleting', () => {
+  it('has a Select button in the My items header and the controls for selecting and deleting', () => {
     for (const id of ['selectModeButton', 'bulkBar', 'selectedCount', 'deleteSelectedButton', 'formHeading']) {
       expect(html).toContain(`id="${id}"`);
     }
@@ -59,9 +61,11 @@ describe('items.html', () => {
     expect(html.indexOf('items-logic.js')).toBeLessThan(html.indexOf('items.js"'));
   });
 
-  // US-I12: the ironing link is a button.
-  it('shows "Go to ironing queue" as a button that goes to the ironing page', () => {
-    expect(html).toMatch(/<a[^>]*class="[^"]*\bbtn\b[^"]*"[^>]*href="ironing\.html"[^>]*>\s*Go to ironing queue/);
+  // The Closet page has no "Go to ironing queue" button of its own: the sidebar's Ironing link
+  // (shell.js NAV) is on every page.
+  it('has no "Go to ironing queue" button; the sidebar links to Ironing', () => {
+    expect(html).not.toContain('Go to ironing queue');
+    expect(read('shell.js')).toContain("{ label: 'Ironing', href: 'ironing.html'");
   });
 
   it('never uses innerHTML, hex colors or plain fetch', () => {
@@ -75,7 +79,7 @@ describe('items.html', () => {
 });
 
 describe('the ironing link on the other pages', () => {
-  it.each(['index.html', 'outfit-builder.html', 'outfit-suggestions.html'])('%s shows it as a button', (page) => {
+  it.each(['index.html', 'outfits.html', 'outfit-builder.html', 'outfit-suggestions.html'])('%s shows it as a button', (page) => {
     expect(read(page)).toMatch(/<a[^>]*class="[^"]*\bbtn\b[^"]*"[^>]*href="ironing\.html"[^>]*>\s*Go to ironing queue/);
   });
 });
@@ -83,16 +87,17 @@ describe('the ironing link on the other pages', () => {
 describe('ItemsLogic lists', () => {
   const L = load('items-logic.js', 'ItemsLogic');
 
-  it('has the four fixed categories and the five seasons', () => {
-    expect(plain(L.CATEGORIES)).toEqual(['Tops', 'Bottoms', 'Jackets', 'Shoes']);
+  it('has the six fixed categories and the five seasons', () => {
+    expect(plain(L.CATEGORIES)).toEqual(['Tops', 'Bottoms', 'Dresses', 'Jackets', 'Shoes', 'Accessories']);
     expect(plain(L.SEASONS)).toEqual(['Spring', 'Summer', 'Autumn', 'Winter', 'All Season']);
   });
 
   it('keeps an item\'s old category in the list while editing, so it is not lost', () => {
-    expect(plain(L.categoryOptions('Tops'))).toEqual(['Tops', 'Bottoms', 'Jackets', 'Shoes']);
-    expect(plain(L.categoryOptions('tops'))).toEqual(['Tops', 'Bottoms', 'Jackets', 'Shoes']);
-    expect(plain(L.categoryOptions('hoodie'))).toEqual(['Tops', 'Bottoms', 'Jackets', 'Shoes', 'hoodie']);
-    expect(plain(L.categoryOptions(''))).toEqual(['Tops', 'Bottoms', 'Jackets', 'Shoes']);
+    const base = ['Tops', 'Bottoms', 'Dresses', 'Jackets', 'Shoes', 'Accessories'];
+    expect(plain(L.categoryOptions('Tops'))).toEqual(base);
+    expect(plain(L.categoryOptions('tops'))).toEqual(base);
+    expect(plain(L.categoryOptions('hoodie'))).toEqual([...base, 'hoodie']);
+    expect(plain(L.categoryOptions(''))).toEqual(base);
   });
 });
 
@@ -119,10 +124,9 @@ describe('ItemsLogic editing', () => {
     for (const s of ['in_laundry', 'washing', 'drying', 'ironing']) expect(L.colorFabricLocked(s)).toBe(true);
   });
 
-  it('only shows photos with an http or https address', () => {
+  it('only shows photos with an https address (the same rule as the server)', () => {
     expect(L.safePhotoUrl('https://x.test/a.png')).toBe('https://x.test/a.png');
-    expect(L.safePhotoUrl('http://x.test/a.png')).toBe('http://x.test/a.png');
-    for (const bad of ['javascript:alert(1)', 'data:image/png;base64,AAAA', 'not a url', '', undefined]) {
+    for (const bad of ['http://x.test/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'not a url', '', undefined]) {
       expect(L.safePhotoUrl(bad)).toBeNull();
     }
   });
@@ -221,6 +225,17 @@ describe('login redirect rules', () => {
     expect(L.authRequiredMessage('?next=items.html')).toBe('Authentication required. Please log in to open Closet.');
   });
 
+  it('says the session has expired when auth.js sent the visitor here after a 401', () => {
+    const expired = 'Your session has expired. Please log in again.';
+    expect(L.authRequiredMessage('?next=items.html&reason=expired')).toBe(expired);
+    expect(L.authRequiredMessage('?reason=expired')).toBe(expired);
+    // The page to go back to is still checked the same way.
+    expect(L.redirectIfLoggedIn(true, '?next=https://evil.example&reason=expired')).toBe('items.html');
+    expect(L.redirectIfLoggedIn(true, '?next=laundry.html&reason=expired')).toBe('laundry.html');
+    // Any other reason keeps the usual message.
+    expect(L.authRequiredMessage('?next=laundry.html&reason=other')).toBe('Authentication required. Please log in to open Laundry.');
+  });
+
   it('shows no message when there is no (valid) page to go back to', () => {
     expect(L.authRequiredMessage('')).toBe('');
     expect(L.authRequiredMessage('?next=https://evil.example')).toBe('');
@@ -269,7 +284,7 @@ describe('edit dialog', () => {
   });
 });
 
-// US-I15: item cards are horizontal, pack tightly in a 6-column grid, and are spaced only by the gap.
+// US-I15: item cards are equal-width horizontal cards, 3/2/1 per row, spaced only by the gap.
 describe('closet card layout', () => {
   const L = load('items-logic.js', 'ItemsLogic');
   const theme = read('theme.css');
@@ -278,9 +293,8 @@ describe('closet card layout', () => {
     expect(at).toBeGreaterThan(-1);
     return theme.slice(at, theme.indexOf('}', at));
   };
-  const has = (flag: boolean) => (flag ? 'photo' : '');
   const items = (flags: boolean[]) => flags.map((f, i) => ({ id: i + 1, photoUrl: f ? 'https://x.test/a.png' : undefined }));
-  const spans = (flags: boolean[]) => L.layoutItems(items(flags), (i: any) => Boolean(i.photoUrl)).map((c: any) => [c.item.id, c.span]);
+  const cells = (flags: boolean[]) => L.layoutItems(items(flags), (i: any) => Boolean(i.photoUrl));
 
   it('puts the items grid on the closet list only, and keeps the shared .card-grid as it was', () => {
     expect(read('items.html')).toMatch(/id="itemsList" class="card-grid item-grid"/);
@@ -288,23 +302,90 @@ describe('closet card layout', () => {
     expect(block('.card')).toContain('margin-bottom: 20px');
   });
 
-  it('uses 6 columns, dense packing and one 16px gap, with no margin on the cards', () => {
+  it('is a wrapping flex row with one 16px gap', () => {
     const grid = block('.card-grid.item-grid');
-    expect(grid).toContain('grid-template-columns: repeat(6, 1fr)');
-    expect(grid).toContain('grid-auto-flow: dense');
+    expect(grid).toContain('display: flex');
+    expect(grid).toContain('flex-wrap: wrap');
     expect(grid).toContain('gap: 16px');
-    expect(block('.item-grid > .card')).toMatch(/margin: 0;/);
+    expect(grid).not.toContain('grid-template-columns');
   });
 
-  it('is horizontal: text left, a fixed 94px square photo on the right, wide cards span 3 and narrow 2', () => {
-    expect(block('.item-grid > .card.has-photo')).toContain('grid-column: span 3');
-    expect(block('.item-grid > .card')).toContain('grid-column: span 2');
-    expect(block('.item-grid .item-photo')).toMatch(/width: 94px;[\s\S]*height: 94px;[\s\S]*object-fit: cover/);
+  it('gives every card the same fixed height, at every screen size, with room for the 112px photo', () => {
+    const card = block('.item-grid > .card');
+    expect(card).toMatch(/height: 13\.6em;[\s\S]*box-sizing: border-box/);
+    // In em so it grows with the user's text size; at the 15px body size it is 204px.
+    const em = Number(/height: ([\d.]+)em/.exec(card)![1]);
+    expect(em * 15).toBeGreaterThanOrEqual(112 + 2 * 20);
+    expect(Math.round(em * 15)).toBe(204);
+    const media = theme.slice(theme.indexOf('@media (max-width: 1100px)'), theme.indexOf('/* ---------- Chips'));
+    expect(media).not.toMatch(/height:/);
   });
 
-  it('centers the text block, and centers it both ways when there is no photo', () => {
-    expect(block('.item-grid > .card')).toMatch(/align-items: center;[\s\S]*justify-content: center;[\s\S]*text-align: center/);
-    expect(block('.item-grid > .card.has-photo')).toMatch(/justify-content: space-between;[\s\S]*text-align: left/);
+  it('cuts the name to two lines and each detail line to one, so content never changes the height', () => {
+    const css = read('items.css');
+    expect(css).toMatch(/\.item-grid > \.card h3 \{[^}]*display: -webkit-box;[^}]*-webkit-box-orient: vertical;[^}]*-webkit-line-clamp: 2;[^}]*line-clamp: 2;[^}]*overflow: hidden/);
+    expect(css).toMatch(/\.item-grid > \.card \.item-body p \{[^}]*white-space: nowrap;[^}]*overflow: hidden;[^}]*text-overflow: ellipsis/);
+  });
+
+  it('shows the full name and each full detail line on hover, set as a property (not HTML)', () => {
+    const js = read('items.js');
+    expect(js).toMatch(/const name = h\('h3', null, item\.name\);\s*name\.title = item\.name;/);
+    expect(js).toMatch(/const line = h\('p', className, text\);\s*line\.title = text;/);
+    expect(js).toMatch(/detail\('muted', item\.category \+ ' · ' \+ item\.color\),\s*detail\(null, 'Season: ' \+ item\.season\),\s*detail\(null, 'Fabric: ' \+ item\.fabric\)/);
+  });
+
+  it('gives a card whose photo shows a third of the row, but never more than 340px', () => {
+    expect(block('.card-grid.item-grid')).toContain('--photo-card-max: 340px');
+    expect(block('.item-grid > .card.has-photo')).toContain('flex: 0 0 min(var(--photo-card-max), calc((100% - 32px) / 3))');
+  });
+
+  it('makes a card without a (working) photo as wide as its text, at least 260px, never wider than a photo card', () => {
+    const compact = block('.item-grid > .card:not(.has-photo)');
+    expect(compact).toContain('flex: 0 0 auto');
+    expect(compact).toContain('width: max-content');
+    // The floor is capped by the max, so it can never be larger than it.
+    expect(compact).toContain('min-width: min(260px, calc((100% - 32px) / 3))');
+    expect(compact).toContain('max-width: min(var(--photo-card-max), calc((100% - 32px) / 3))');
+  });
+
+  it('uses halves below 1100px and the full width on phones', () => {
+    expect(theme).toMatch(/@media \(max-width: 1100px\) \{[^@]*\.item-grid > \.card\.has-photo \{ flex-basis: min\(var\(--photo-card-max\), calc\(\(100% - 16px\) \/ 2\)\); \}[^@]*\.item-grid > \.card:not\(\.has-photo\) \{\s*min-width: min\(260px, calc\(\(100% - 16px\) \/ 2\)\);\s*max-width: min\(var\(--photo-card-max\), calc\(\(100% - 16px\) \/ 2\)\);\s*\}/);
+    expect(theme).toMatch(/@media \(max-width: 640px\) \{[^@]*\.item-grid > \.card\.has-photo \{ flex-basis: 100%; \}[^@]*\.item-grid > \.card:not\(\.has-photo\) \{ width: 100%; max-width: 100%; \}/);
+  });
+
+  it('never spans or stretches a card across grid columns', () => {
+    expect(block('.item-grid > .card')).not.toContain('grid-column');
+    expect(theme).not.toContain('span-6');
+  });
+
+  it('treats a photo that fails, or "loads" with no pixels, as broken, and draws the card compact', () => {
+    const js = read('items.js');
+    expect(js).toMatch(/addEventListener\('error', markBroken\)/);
+    expect(js).toMatch(/addEventListener\('load', \(\) => \{\s*if \(image\.naturalWidth === 0\) markBroken\(\);/);
+    expect(js).toMatch(/brokenPhotos\.add\(item\.id\);\s*renderItems\(\);/);
+    expect(js).not.toContain('innerHTML');
+  });
+
+  it('left-aligns the text, centers it vertically, and has no margin on the cards', () => {
+    expect(block('.item-grid > .card')).toMatch(/margin: 0;[\s\S]*align-items: center;[\s\S]*text-align: left/);
+  });
+
+  it('puts a square photo (112px, down to 72px on narrow cards) in a right column, 12px from the text block, which keeps at least 150px', () => {
+    expect(block('.item-grid .item-body')).toContain('flex: 1');
+    expect(block('.item-grid > .card.has-photo')).toContain('container-type: inline-size');
+    expect(block('.item-grid .item-photo')).toMatch(/width: clamp\(72px, calc\(100cqi - 162px\), 112px\);[\s\S]*aspect-ratio: 1;[\s\S]*border-radius: 8px;[\s\S]*object-fit: cover/);
+    expect(block('.item-grid > .card')).toMatch(/align-items: center;\s*gap: 12px;/);
+  });
+
+  it('keeps the photo clear of the pen: the centred photo starts below the 32px pen, so no pen column is needed', () => {
+    expect(block('.item-grid > .card.has-photo')).not.toContain('padding-right');
+    const em = Number(/height: ([\d.]+)em/.exec(block('.item-grid > .card'))![1]);
+    const photoTop = (em * 15 - 112) / 2; // the largest photo, centred in the 204px card
+    expect(photoTop).toBeGreaterThan(10 + 32);
+  });
+
+  it('keeps names clear of the pen on cards without a photo only', () => {
+    expect(read('items.css')).toMatch(/\.item-grid > \.card:not\(\.has-photo\) h3 \{[^}]*padding-right: 40px/);
   });
 
   it('has no hover lift unless the card can be selected', () => {
@@ -312,28 +393,13 @@ describe('closet card layout', () => {
     expect(theme).toMatch(/\.item-grid > \.card\.is-selectable:hover/);
   });
 
-  it('collapses to one column on phones', () => {
-    expect(theme).toMatch(/@media \(max-width: \d+px\) \{[^@]*\.card-grid\.item-grid \{[^}]*grid-template-columns: 1fr/);
-  });
-
   it('shows photo cards first, in their own order, then the text-only cards', () => {
-    const order = spans([false, true, false, true, true, false]).map(([id]: any) => id);
-    expect(order).toEqual([2, 4, 5, 1, 3, 6]);
+    expect(cells([false, true, false, true, true, false]).map((c: any) => c.item.id)).toEqual([2, 4, 5, 1, 3, 6]);
+    expect(cells([])).toEqual([]);
   });
 
-  it('gives photo cards 3 units and text-only cards 2', () => {
-    expect(plain(spans([true, true, false, false, false]))).toEqual([[1, 3], [2, 3], [3, 2], [4, 2], [5, 2]]);
-  });
-
-  it('widens the last photo card to a full row when an odd one would leave a hole before the text-only cards', () => {
-    expect(plain(spans([true, true, true, false, false]))).toEqual([[1, 3], [2, 3], [3, 6], [4, 2], [5, 2]]);
-  });
-
-  it('leaves a last odd photo card alone when nothing follows it', () => {
-    expect(plain(spans([true, true, true]))).toEqual([[1, 3], [2, 3], [3, 3]]);
-    expect(plain(spans([true]))).toEqual([[1, 3]]);
-    expect(plain(spans([false]))).toEqual([[1, 2]]);
-    expect(spans([])).toEqual([]);
+  it('returns only the item and whether it has a photo: no span', () => {
+    expect(plain(cells([true, false]).map((c: any) => Object.keys(c).sort()))).toEqual([['item', 'photo'], ['item', 'photo']]);
   });
 
   it('does not change its input, and asks the predicate who has a (working) photo', () => {
@@ -342,6 +408,226 @@ describe('closet card layout', () => {
     const result = L.layoutItems(input, (i: any) => i.id === 1);
     expect(JSON.parse(JSON.stringify(input))).toEqual(copy);
     expect(result.map((c: any) => [c.item.id, c.photo])).toEqual([[1, true], [2, false]]);
-    expect(has(true)).toBe('photo');
+  });
+});
+
+// Closet page behaviour that lives in items.js (round 7): selection, filters, expired session, add.
+describe('closet page behaviour', () => {
+  // Line endings are normalised so the function slices below work on any checkout.
+  const html = read('items.html').split(String.fromCharCode(13)).join('');
+  const js = read('items.js').split(String.fromCharCode(13)).join('');
+  const fn = (name: string) => js.slice(js.indexOf(name), js.indexOf('\n  }\n', js.indexOf(name)));
+
+  it('only deletes items that are both selected and shown, and the confirm states that count', () => {
+    expect(js).toMatch(/function visibleSelected\(\) \{\s*return visibleItems\(\)\.filter\(\(item\) => state\.selected\.includes\(item\.id\)\);/);
+    expect(fn('async function deleteSelected()')).toMatch(/const chosen = visibleSelected\(\);\s*if \(chosen\.length === 0\) return;/);
+    expect(js).toMatch(/const count = visibleSelected\(\)\.length;\s*if \(count === 0\) return;\s*el\.confirmText\.textContent = L\.confirmText\(count\);/);
+    const bar = fn('function renderBulkBar()');
+    expect(bar).toContain('const picked = visibleSelected().length;');
+    expect(bar).toContain('const shown = visibleItems().length;');
+    expect(bar).toContain("el.selectAll.textContent = picked === shown && picked > 0 ? 'Clear selection' : 'Select all';");
+    expect(js).toMatch(/state\.selected = visibleSelected\(\)\.length === all\.length \? \[\] : all;/);
+  });
+
+  it('clears the selection whenever a filter changes (status chip, category, color, season, Clear filters)', () => {
+    expect(js).toMatch(/state\.status = chip\.dataset\.status;\s*clearSelection\(\);/);
+    expect(fn('function applyServerFilters()')).toMatch(/clearSelection\(\);[\s\S]*loadItems\(\);/);
+    expect(js).toContain("byId('clearFilters').addEventListener('click', clearAllFilters);");
+    expect(fn('function clearAllFilters()')).toMatch(/el\.search\.value = '';[\s\S]*applyServerFilters\(\);/);
+    expect(js).toMatch(/el\.search\.addEventListener\('input', \(\) => \{\s*clearSelection\(\);\s*renderItems\(\);/);
+  });
+
+  it('names the toggle "Select" ("Done" while active), with an aria-label and aria-pressed; the pen keeps "Edit <name>"', () => {
+    expect(html).toContain('id="selectModeButton" aria-pressed="false" aria-label="Select items to delete">Select</button>');
+    expect(js).toContain("el.selectMode.textContent = on ? 'Done' : 'Select';");
+    expect(js).toContain("el.selectMode.setAttribute('aria-pressed', String(on));");
+    // While active, the visible "Done" must be the accessible name (WCAG 2.5.3 label in name).
+    expect(js).toMatch(/if \(on\) el\.selectMode\.removeAttribute\('aria-label'\);\s*else el\.selectMode\.setAttribute\('aria-label', 'Select items to delete'\);/);
+    expect(js).toContain("pen.setAttribute('aria-label', 'Edit ' + item.name);");
+  });
+
+  it('applies every filter at once: no Apply button, selects on change, color after a 300ms pause', () => {
+    expect(html).not.toContain('applyFilters');
+    expect(js).not.toContain('applyFilters');
+    expect(html).toContain('id="clearFilters"');
+    // Clear filters sits beside the filter inputs (right after Season), not on a row of its own.
+    expect(html).toMatch(/id="filterSeason"[\s\S]*?<\/select>\s*<\/div>\s*<div class="filter-clear">\s*<button[^>]*id="clearFilters"/);
+    expect(html).not.toContain('filter-actions');
+    expect(js).toContain("el.filterCategory.addEventListener('change', applyServerFilters);");
+    expect(js).toContain("el.filterSeason.addEventListener('change', applyServerFilters);");
+    expect(js).toMatch(/el\.filterColor\.addEventListener\('input', \(\) => \{\s*clearTimeout\(colorTimer\);\s*colorTimer = setTimeout\(applyServerFilters, 300\);/);
+  });
+
+  it('ignores a list that arrives after a newer load started', () => {
+    const load = fn('async function loadItems()');
+    expect(load).toMatch(/const load = \+\+loadCounter;/);
+    expect(load).toMatch(/const items = await request\('GET', [^;]+;\s*if \(load !== loadCounter\) return;\s*state\.items = items;/);
+    expect(load).toMatch(/catch \(error\) \{\s*if \(load !== loadCounter\) return;/);
+  });
+
+  it('shows no error toast or message for a 401 (auth.js is already taking the visitor to the login page)', () => {
+    const req = fn('async function request(');
+    expect(req).toMatch(/if \(response\.status === 401\) return new Promise\(\(\) => \{\}\);/);
+    // The 401 check comes before any error is thrown, so no catch block ever sees it.
+    expect(req.indexOf('response.status === 401')).toBeLessThan(req.indexOf('throw new ApiError(response.status'));
+  });
+
+  it('has an inline "Discard your changes?" bar in the edit dialog (not window.confirm)', () => {
+    const dialog = html.slice(html.indexOf('<dialog id="editDialog"'), html.indexOf('</dialog>'));
+    expect(dialog).toMatch(/id="discardBar" role="alert" hidden>\s*<span>Discard your changes\?<\/span>/);
+    expect(dialog).toMatch(/id="keepEditingButton">Keep editing<\/button>/);
+    expect(dialog).toMatch(/id="discardButton">Discard<\/button>/);
+    const code = js.replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/window\.confirm|\bconfirm\(/);
+  });
+
+  it('closes at once without changes, and asks first with changes, for Cancel, a backdrop click and Escape', () => {
+    expect(js).toMatch(/function hasChanges\(\) \{\s*return Boolean\(state\.editing\) && Object\.keys\(L\.buildPatch\(state\.editing, editValues\(\)\)\)\.length > 0;/);
+    expect(fn('function requestCloseEdit()')).toMatch(/if \(!hasChanges\(\)\) \{\s*closeEdit\(\);\s*return;\s*\}\s*el\.discardBar\.hidden = false;\s*el\.keepEditing\.focus\(\);/);
+    expect(js).toContain("el.editCancel.addEventListener('click', requestCloseEdit);");
+    expect(js).toMatch(/if \(event\.target === el\.editDialog\) requestCloseEdit\(\);/);
+    // Escape is caught on keydown (Chrome stops letting a page cancel a repeated "cancel" event),
+    // with the cancel event as a fallback.
+    expect(js).toMatch(/el\.editDialog\.addEventListener\('keydown', \(event\) => \{\s*if \(event\.key !== 'Escape'\) return;\s*event\.preventDefault\(\);\s*onEscape\(\);/);
+    expect(js).toMatch(/el\.editDialog\.addEventListener\('cancel', \(event\) => \{\s*event\.preventDefault\(\);\s*onEscape\(\);/);
+    expect(fn('function onEscape()')).toMatch(/if \(!el\.discardBar\.hidden\) \{\s*hideDiscard\(\);\s*el\.editName\.focus\(\);\s*return;\s*\}\s*requestCloseEdit\(\);/);
+    expect(js).toContain("el.discard.addEventListener('click', closeEdit);");
+    expect(js).toMatch(/el\.keepEditing\.addEventListener\('click', \(\) => \{\s*hideDiscard\(\);\s*el\.editName\.focus\(\);/);
+  });
+
+  it('asks for an https photo link in the add form and the edit dialog', () => {
+    for (const id of ['photoUrl', 'editPhotoUrl']) {
+      expect(html).toContain(`<label for="${id}">Photo link (optional, https://)</label>`);
+      expect(html).toMatch(new RegExp(`id="${id}" name="photoUrl" type="url" placeholder="https://example\\.com/photo\\.jpg" pattern="https://\\.\\*" title="Photo link must start with https://"`));
+    }
+  });
+
+  it('says "Item added successfully!" once, in a toast; the inline message is only for errors', () => {
+    expect(js.match(/Item added successfully!/g)).toHaveLength(1);
+    expect(js).toContain("Shell.toast('Item added successfully!', 'success');");
+    expect(js).not.toMatch(/showMessage\([^)]*'success'\)/);
+    expect(js).toMatch(/showMessage\(sentence\(error\), 'error'\);/);
+  });
+});
+
+// Round 9: counts, empty states, photo check, name search, a new item always visible.
+describe('closet list helpers', () => {
+  const L = load('items-logic.js', 'ItemsLogic');
+  const item = { name: 'Blue Oxford Shirt', category: 'Tops', color: 'Light blue', season: 'Summer', status: 'clean' };
+
+  it('counts as "No items", "1 item", "8 items"', () => {
+    expect(L.countText(0)).toBe('No items');
+    expect(L.countText(1)).toBe('1 item');
+    expect(L.countText(8)).toBe('8 items');
+  });
+
+  it('searches names case-insensitively, and an empty search matches all', () => {
+    expect(L.matchesSearch(item, 'oxford')).toBe(true);
+    expect(L.matchesSearch(item, '  SHIRT ')).toBe(true);
+    expect(L.matchesSearch(item, 'jeans')).toBe(false);
+    expect(L.matchesSearch(item, '')).toBe(true);
+  });
+
+  it('tells whether the filters would show an item, with the same rules as the server and the chips', () => {
+    expect(L.matchesFilters(item, {})).toBe(true);
+    expect(L.matchesFilters(item, { category: 'tops', season: 'SUMMER', color: 'BLUE', status: 'clean', search: 'shirt' })).toBe(true);
+    expect(L.matchesFilters(item, { category: 'Shoes' })).toBe(false);
+    expect(L.matchesFilters(item, { season: 'Winter' })).toBe(false);
+    expect(L.matchesFilters(item, { color: 'red' })).toBe(false);
+    expect(L.matchesFilters(item, { status: 'dirty' })).toBe(false);
+    expect(L.matchesFilters(item, { search: 'jeans' })).toBe(false);
+    expect(L.matchesFilters({ ...item, status: 'washing' }, { status: 'in_laundry' })).toBe(true);
+  });
+
+  it('shows items worn all year under every season filter', () => {
+    const allYear = { ...item, season: 'All Season' };
+    expect(L.matchesFilters(allYear, { season: 'Winter' })).toBe(true);
+    expect(L.matchesFilters(allYear, { season: 'summer' })).toBe(true);
+    expect(L.matchesFilters(item, { season: 'Winter' })).toBe(false);
+  });
+
+  it('knows when any filter or search is in use', () => {
+    expect(L.filtersActive({ category: '', season: '', color: '  ', status: '', search: ' ' })).toBe(false);
+    for (const f of [{ category: 'Tops' }, { season: 'Winter' }, { color: 'red' }, { status: 'dirty' }, { search: 'x' }]) {
+      expect(L.filtersActive(f)).toBe(true);
+    }
+  });
+});
+
+describe('closet list behaviour (round 9)', () => {
+  const html = read('items.html').split(String.fromCharCode(13)).join('');
+  const js = read('items.js').split(String.fromCharCode(13)).join('');
+  const css = read('items.css');
+  const fn = (name: string) => js.slice(js.indexOf(name), js.indexOf('\n  }\n', js.indexOf(name)));
+
+  it('keeps a card in place when its photo fails, loads photos at once, and retries a newly saved link', () => {
+    expect(js).toContain('const hasSafeUrl = (item) => L.safePhotoUrl(item.photoUrl) !== null;');
+    expect(fn('function renderItems()')).toContain('items.map((item) => ({ item, photo: hasPhoto(item) }))');
+    expect(js).not.toMatch(/loading = 'lazy'/);
+    expect(js).toMatch(/if \('photoUrl' in patch\) brokenPhotos\.delete\(editing\.id\);/);
+  });
+
+  it('shows the count as "N items"', () => {
+    expect(fn('function renderItems()')).toContain('setCount(L.countText(items.length), String(items.length));');
+    expect(js).not.toContain('item(s) found');
+  });
+
+  it('explains an empty list: an empty closet (focus the name field) or no match (clear filters)', () => {
+    const empty = fn('function showEmpty()');
+    expect(empty).toMatch(/if \(!L\.filtersActive\(currentFilters\(\)\)\) \{\s*box\.appendChild\(h\('p', null, 'Your closet is empty\. Add your first item above\.'\)\);/);
+    expect(empty).toContain("add.addEventListener('click', () => el.name.focus());");
+    expect(empty).toContain("box.appendChild(h('p', null, 'No items match these filters.'));");
+    expect(empty).toContain("clear.addEventListener('click', clearAllFilters);");
+    expect(empty).not.toMatch(/innerHTML/);
+  });
+
+  it('has a name search above the filters that narrows the list as you type', () => {
+    expect(html).toMatch(/<label for="searchName">Search by name<\/label>\s*<input id="searchName" type="search"/);
+    expect(html.indexOf('id="searchName"')).toBeLessThan(html.indexOf('class="form-grid filters"'));
+    expect(fn('function visibleItems()')).toContain('L.matchesFilters(i, { status: state.status, search })');
+  });
+
+  it('checks the photo link as it is typed: a 112px preview for https, a hint otherwise, in both forms', () => {
+    for (const id of ['photoCheck', 'editPhotoCheck']) expect(html).toContain(`<div id="${id}" class="photo-check" aria-live="polite" hidden></div>`);
+    const check = fn('function updatePhotoCheck(');
+    expect(check).toContain("box.appendChild(h('p', 'field-hint', 'Photo link must start with https://'));");
+    expect(check).toContain(`"This link doesn't show a picture."`);
+    expect(check).toContain("preview.referrerPolicy = 'no-referrer';");
+    expect(check).not.toMatch(/innerHTML/);
+    expect(js).toContain("el.photoUrl.addEventListener('input', () => updatePhotoCheck(el.photoUrl, el.photoCheck));");
+    expect(js).toContain("el.editPhotoUrl.addEventListener('input', () => updatePhotoCheck(el.editPhotoUrl, el.editPhotoCheck));");
+    expect(css).toMatch(/\.photo-preview \{[^}]*width: 112px;[^}]*height: 112px;/);
+  });
+
+  it('always shows a newly added item: filters that would hide it are cleared, and the toast says so', () => {
+    const add = fn('async function submitAdd(');
+    expect(add).toMatch(/if \(L\.filtersActive\(currentFilters\(\)\) && !L\.matchesFilters\(added \|\| item, currentFilters\(\)\)\) \{\s*Shell\.toast\('Item added\. Filters were cleared so you can see it\.', 'success'\);\s*clearAllFilters\(\);/);
+    expect(add).toMatch(/else \{\s*Shell\.toast\('Item added successfully!', 'success'\);\s*await loadItems\(\);/);
+  });
+});
+
+// Round 10: every select on the site uses the theme (customizable select where supported).
+describe('themed dropdowns', () => {
+  const theme = read('theme.css');
+  const block = theme.slice(theme.indexOf('/* ---------- Dropdowns (select)'), theme.indexOf('/* ---------- Dropdowns (select)') + 1600);
+  const enhanced = block.slice(block.indexOf('@supports (appearance: base-select) {'));
+
+  it('only switches to the customizable select where the browser supports it', () => {
+    expect(block).toMatch(/@supports \(appearance: base-select\) \{\s*select,\s*::picker\(select\) \{ appearance: base-select; \}/);
+    // Everywhere else: the native list, tinted with the accent and following the light/dark scheme.
+    expect(block).toContain('select { accent-color: var(--accent); cursor: pointer; }');
+    expect(theme).toContain('html[data-theme="dark"] { color-scheme: dark; }');
+  });
+
+  it('styles the list and its options with theme colors only (no blue, no hex)', () => {
+    expect(enhanced).toMatch(/::picker\(select\) \{[^}]*background: var\(--surface\);[^}]*border: 1\.5px solid var\(--border\);[^}]*border-radius: 12px;[^}]*box-shadow: var\(--shadow\);/);
+    expect(enhanced).toMatch(/option:hover,\s*option:focus-visible \{[^}]*background: var\(--accent-soft-bg\);[^}]*color: var\(--accent-soft-fg\);/);
+    expect(enhanced).toContain('option:checked { font-weight: 600; }');
+    expect(enhanced).toContain('option::checkmark { color: var(--accent); }');
+    expect(block).not.toMatch(/#[0-9a-f]{3,8}\b|\bblue\b/i);
+  });
+
+  it('keeps the same focus style as the other inputs (accent border)', () => {
+    expect(theme).toMatch(/input:focus, select:focus, textarea:focus \{\s*outline: none;\s*border-color: var\(--accent\);/);
   });
 });

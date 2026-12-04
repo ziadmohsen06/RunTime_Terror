@@ -18,6 +18,37 @@ describe('ItemService edit and delete', () => {
     service = new ItemService(repo);
   });
 
+  describe('photo links (https only)', () => {
+    const photo = (photoUrl: unknown) =>
+      service.addItem({ userId: USER, name: 'Tee', category: 'Tops', color: 'white', season: 'Summer', fabric: 'cotton', photoUrl: photoUrl as string });
+
+    it('accepts an https link on add and on edit', async () => {
+      expect((await photo('https://x.test/a.png')).photoUrl).toBe('https://x.test/a.png');
+      const item = await add();
+      expect((await service.updateItem(USER, item.id, { photoUrl: ' https://x.test/b.png ' })).photoUrl).toBe('https://x.test/b.png');
+    });
+
+    it('treats an empty link as no photo', async () => {
+      expect((await photo('')).photoUrl).toBeUndefined();
+      expect((await photo('   ')).photoUrl).toBeUndefined();
+      const item = await photo('https://x.test/a.png');
+      expect((await service.updateItem(USER, item.id, { photoUrl: '' })).photoUrl).toBeUndefined();
+    });
+
+    it.each(['http://x.test/a.png', 'javascript:alert(1)', 'data:image/png;base64,AAAA', 'ftp://x.test/a.png', 'not a url', 'x.test/a.png'])(
+      'refuses %s with "Photo link must start with https://", on add and on edit',
+      async (bad) => {
+        await expect(photo(bad)).rejects.toThrow(new ValidationError('Photo link must start with https://'));
+        const item = await add();
+        await expect(service.updateItem(USER, item.id, { photoUrl: bad })).rejects.toThrow('Photo link must start with https://');
+      }
+    );
+
+    it('refuses a photo link that is not text', async () => {
+      await expect(photo(42)).rejects.toThrow('Photo URL must be text');
+    });
+  });
+
   describe('updateItem', () => {
     it('changes the given fields and trims text', async () => {
       const item = await add();

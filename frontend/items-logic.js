@@ -2,7 +2,14 @@
 // summaries and error messages. items.js uses these; the unit tests run this file on its own.
 // The server is always the authority. These rules only decide what the page shows and sends.
 (function () {
-  const CATEGORIES = ['Tops', 'Bottoms', 'Jackets', 'Shoes'];
+  const CATEGORIES = [
+    'Tops',
+    'Bottoms',
+    'Dresses',
+    'Jackets',
+    'Shoes',
+    'Accessories',
+  ];
   const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter', 'All Season'];
   const EDITABLE = ['name', 'category', 'color', 'season', 'fabric', 'photoUrl'];
 
@@ -39,27 +46,22 @@
     if (!value) return null;
     try {
       const url = new URL(String(value));
-      return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+      // https only, the same rule the server uses for new and edited photo links.
+      return url.protocol === 'https:' ? url.href : null;
     } catch (error) {
       return null;
     }
   }
 
-  // Photo cards first (in their own order), then the text-only cards. Photo cards span 3 of the
-  // grid's 6 units and text-only cards 2, so two or three of them fill a row. One case would leave
-  // a one-unit hole in the middle of the grid: an odd last photo card with text-only cards after it
-  // (3 + 2 = 5 of 6). That card takes the full row instead.
+  // Photo cards first (in their own order), then the text-only cards. Every card is the same
+  // width (the grid decides how many fit in a row), so a cell only says whether it has a photo.
   // hasPhoto(item) says whether the item has a photo that can be shown.
   function layoutItems(items, hasPhoto) {
     const withPhoto = items.filter((item) => hasPhoto(item));
     const without = items.filter((item) => !hasPhoto(item));
-    const widenLast = withPhoto.length % 2 === 1 && without.length > 0;
-    const wide = withPhoto.map((item, index) => ({
-      item,
-      photo: true,
-      span: widenLast && index === withPhoto.length - 1 ? 6 : 3,
-    }));
-    return wide.concat(without.map((item) => ({ item, photo: false, span: 2 })));
+    return withPhoto
+      .map((item) => ({ item, photo: true }))
+      .concat(without.map((item) => ({ item, photo: false })));
   }
 
   function toggleSelection(selected, id) {
@@ -132,7 +134,47 @@
     return { tone: 'error', message, deleted, failed };
   }
 
+  // "No items", "1 item", "8 items".
+  function countText(count) {
+    if (!count) return 'No items';
+    return count === 1 ? '1 item' : count + ' items';
+  }
+
+  // The name search: case-insensitive "contains"; an empty search matches everything.
+  function matchesSearch(item, search) {
+    const text = String(search || '').trim().toLowerCase();
+    return !text || String(item.name || '').toLowerCase().includes(text);
+  }
+
+  // Would the current filters show this item? filters = { category, season, color, status, search },
+  // the same rules as the server (category and season equal, color contains, ignoring case) and the
+  // page (status chip, where "in_laundry" also means washing and drying; name search).
+  function matchesFilters(item, filters) {
+    const f = filters || {};
+    const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+    if (f.category && !same(item.category, f.category)) return false;
+    // A season filter also shows items worn all year ("All Season").
+    if (f.season && !same(item.season, f.season) && !same(item.season, 'All Season')) return false;
+    if (f.color && !String(item.color || '').toLowerCase().includes(String(f.color).trim().toLowerCase())) return false;
+    if (f.status) {
+      const laundry = ['in_laundry', 'washing', 'drying'];
+      const ok = f.status === 'in_laundry' ? laundry.includes(item.status) : item.status === f.status;
+      if (!ok) return false;
+    }
+    return matchesSearch(item, f.search);
+  }
+
+  // Any filter or search in use?
+  function filtersActive(filters) {
+    const f = filters || {};
+    return Boolean(f.category || f.season || String(f.color || '').trim() || f.status || String(f.search || '').trim());
+  }
+
   window.ItemsLogic = {
+    countText,
+    matchesSearch,
+    matchesFilters,
+    filtersActive,
     CATEGORIES,
     SEASONS,
     categoryOptions,

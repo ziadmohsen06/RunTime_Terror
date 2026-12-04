@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Outfit Suggestions</title>
+  <!-- Both outfit pages now live on outfits.html; old bookmarks are forwarded there. -->
+  <script>location.replace('outfits.html' + location.hash);</script>
+  <title>Outfit Suggestions - Dolaby</title>
 
   <link rel="stylesheet" href="theme.css">
   <script src="auth.js"></script>
@@ -11,48 +13,75 @@
   <script src="outfit-suggestions.js" defer></script>
 
   <style>
-    /* Scoped to this page: the per-rule score breakdown bar under each suggestion. */
-    .score-bars { display: flex; gap: 14px; margin-top: 10px; }
-    .score-bar { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    /* Scoped to this page: filter toolbar, suggestion cards and the per-rule score bars. */
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .filter-row + .filter-row { margin-top: 10px; }
+    .filter-row .chip-row { margin-bottom: 0; }
+    .filter-label { flex: 0 0 76px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    .results-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 14px; }
+    .results-head h2 { margin: 0; }
+    .results-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+    .suggestion { margin-bottom: 0; border-top: 3px solid var(--border); }
+    .suggestion.is-top { border-top-color: var(--accent); }
+    .suggestion-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .suggestion-head h3 { margin: 0; }
+    .piece-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    .piece { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .piece .dot { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--border); background: var(--nav-hover); }
+    .piece .name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+    .piece .meta { flex: none; font-size: 12px; color: var(--muted); }
+    .score-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 10px 14px; margin-top: 14px; padding-top: 12px; border-top: 1.5px solid var(--border); }
+    .score-bar { display: flex; flex-direction: column; gap: 4px; }
     .score-bar .label {
       display: flex; justify-content: space-between;
       font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.03em;
     }
     .score-bar .track { background: var(--nav-hover); border-radius: 999px; height: 5px; overflow: hidden; }
     .score-bar .fill { height: 100%; border-radius: 999px; background: var(--accent); transition: width 200ms ease-out; }
+    .empty-state { grid-column: 1 / -1; padding: 24px 8px; text-align: center; }
+    .empty-state h3 { margin: 0 0 4px; }
   </style>
 </head>
 
 <body>
   <main class="main">
-    <h1>Outfit suggestions</h1>
-    <p class="muted">Ranked by occasion, season and color match — clean items only.</p>
-    <p><a href="outfit-builder.html">Build your own outfit instead</a> · <a class="btn btn-secondary" href="ironing.html">Go to ironing queue</a></p>
-
-    <section class="card static">
-      <h2>What's the plan?</h2>
-
-      <div class="chip-row" id="occasionChips" aria-label="Choose an occasion">
-        <button type="button" class="chip" data-occasion="casual">Casual</button>
-        <button type="button" class="chip" data-occasion="work">Work</button>
-        <button type="button" class="chip" data-occasion="formal">Formal</button>
-        <button type="button" class="chip" data-occasion="sport">Sport</button>
+    <header class="page-head">
+      <div>
+        <h1>Outfit suggestions</h1>
+        <p class="muted">Ranked by occasion, season and color match. Clean items only.</p>
       </div>
-
-      <div class="chip-row" id="seasonChips" aria-label="Choose a season">
-        <button type="button" class="chip" data-season="spring">Spring</button>
-        <button type="button" class="chip" data-season="summer">Summer</button>
-        <button type="button" class="chip" data-season="autumn">Autumn</button>
-        <button type="button" class="chip" data-season="winter">Winter</button>
+      <div class="page-actions">
+        <a class="btn btn-secondary" href="outfit-builder.html">Build your own</a>
+        <a class="btn btn-secondary" href="ironing.html">Go to ironing queue</a>
       </div>
+    </header>
 
+    <section class="card static" aria-label="Filters">
+      <div class="filter-row">
+        <span class="filter-label" id="occasionLabel">Occasion</span>
+        <div class="chip-row" id="occasionChips" role="group" aria-labelledby="occasionLabel">
+          <button type="button" class="chip" data-occasion="casual" aria-pressed="false">Casual</button>
+          <button type="button" class="chip" data-occasion="work" aria-pressed="false">Work</button>
+          <button type="button" class="chip" data-occasion="formal" aria-pressed="false">Formal</button>
+          <button type="button" class="chip" data-occasion="sport" aria-pressed="false">Sport</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <span class="filter-label" id="seasonLabel">Season</span>
+        <div class="chip-row" id="seasonChips" role="group" aria-labelledby="seasonLabel">
+          <button type="button" class="chip" data-season="spring" aria-pressed="false">Spring</button>
+          <button type="button" class="chip" data-season="summer" aria-pressed="false">Summer</button>
+          <button type="button" class="chip" data-season="autumn" aria-pressed="false">Autumn</button>
+          <button type="button" class="chip" data-season="winter" aria-pressed="false">Winter</button>
+        </div>
+      </div>
       <p id="message" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="card static">
+    <div class="results-head">
       <h2>Ranked for <span id="contextLabel"></span></h2>
-      <div id="results" class="card-grid"></div>
-    </section>
+    </div>
+    <div id="results" class="card-grid results-grid" aria-live="polite"></div>
   </main>
 </body>
 </html>

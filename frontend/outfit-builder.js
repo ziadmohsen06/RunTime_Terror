@@ -28,6 +28,7 @@ const itemChoices = document.getElementById('itemChoices');
 const saveButton = document.getElementById('saveButton');
 const savedOutfits = document.getElementById('savedOutfits');
 const formMessage = document.getElementById('formMessage');
+const pickSummary = document.getElementById('pickSummary');
 
 function showMessage(text, type) {
   formMessage.textContent = text;
@@ -61,7 +62,7 @@ function selectedIds() {
 function updateSaveButton() {
   const count = selectedIds().length;
   saveButton.disabled = count === 0;
-  saveButton.textContent = count === 0 ? 'Save outfit' : `Save outfit (${count} item${count === 1 ? '' : 's'})`;
+  pickSummary.textContent = count === 0 ? 'Nothing picked yet' : `${count} item${count === 1 ? '' : 's'} picked`;
 }
 
 function itemChoice(item) {
@@ -74,10 +75,29 @@ function itemChoice(item) {
 
   const text = document.createElement('div');
   text.className = 'grow';
-  text.append(textElement('strong', item.name), document.createElement('br'), textElement('span', `${item.category} · ${item.color}`, 'muted'));
+  text.append(textElement('strong', item.name), document.createElement('br'), textElement('span', `${item.category} · ${item.color}`, 'meta'));
 
   label.append(box, text);
   return label;
+}
+
+function slotHeading(label, count) {
+  const heading = textElement('h3', label);
+  heading.append(textElement('span', String(count), 'count-badge'));
+  return heading;
+}
+
+function slotItems(items) {
+  const grid = document.createElement('div');
+  grid.className = 'slot-items';
+  grid.append(...items.map(itemChoice));
+  return grid;
+}
+
+function emptyState(title, text) {
+  const box = textElement('div', '', 'empty-state');
+  box.append(textElement('h3', title), textElement('p', text, 'muted'));
+  return box;
 }
 
 async function loadItems() {
@@ -99,25 +119,27 @@ async function loadItems() {
       if (bySlot[slot]?.length) {
         const group = document.createElement('div');
         group.className = 'slot-group';
-        group.append(textElement('h3', SLOT_LABELS[slot]), ...bySlot[slot].map(itemChoice));
+        group.append(slotHeading(SLOT_LABELS[slot], bySlot[slot].length), slotItems(bySlot[slot]));
         groups.push(group);
       }
     }
     if (leftover.length) {
       const group = document.createElement('div');
       group.className = 'slot-group';
-      group.append(textElement('h3', 'Other'), ...leftover.map(itemChoice));
+      group.append(slotHeading('Other', leftover.length), slotItems(leftover));
       groups.push(group);
     }
 
     itemChoices.replaceChildren(...groups);
     if (items.length === 0) {
-      itemChoices.append(textElement('p', 'No clean items yet. Add some in My Closet.', 'muted'));
+      itemChoices.append(emptyState('No clean items yet', 'Add some in My Closet, or finish a laundry load.'));
     }
     updateSaveButton();
   } catch (error) {
-    itemChoices.replaceChildren(textElement('p', error.message, 'muted'));
+    itemChoices.replaceChildren(emptyState('Could not load your items', error.message));
     Shell.toast(error.message, 'error');
+  } finally {
+    itemChoices.removeAttribute('aria-busy');
   }
 }
 
@@ -129,14 +151,10 @@ function outfitCard(outfit) {
   if (tags.length) card.append(textElement('p', tags.map((tag) => tag[0].toUpperCase() + tag.slice(1)).join(' · '), 'muted'));
 
   const list = document.createElement('div');
-  list.style.display = 'flex';
-  list.style.flexDirection = 'column';
-  list.style.gap = '6px';
+  list.className = 'saved-items';
   for (const item of outfit.items) {
     const row = document.createElement('div');
-    row.style.display = 'flex';
-    row.style.alignItems = 'center';
-    row.style.gap = '8px';
+    row.className = 'saved-item';
     row.append(textElement('span', item.name), Shell.statusChip(item.status));
     list.appendChild(row);
   }
@@ -149,10 +167,10 @@ async function loadOutfits() {
     const outfits = await readResponse(await authFetch('/outfits'));
     savedOutfits.replaceChildren(...outfits.map(outfitCard));
     if (outfits.length === 0) {
-      savedOutfits.append(textElement('p', 'No saved outfits yet.', 'muted'));
+      savedOutfits.append(emptyState('No saved outfits yet', 'Pick a few clean items above and save your first look.'));
     }
   } catch (error) {
-    savedOutfits.replaceChildren(textElement('p', error.message, 'muted'));
+    savedOutfits.replaceChildren(emptyState('Could not load saved outfits', error.message));
     Shell.toast(error.message, 'error');
   }
 }

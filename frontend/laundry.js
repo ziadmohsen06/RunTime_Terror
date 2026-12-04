@@ -16,7 +16,8 @@
   };
 
   // What the page shows: everything comes from the server, apart from the selection.
-  const data = { items: [], dirty: [], loads: [], selected: new Set(), suggestions: [], suggestionsError: null, summary: null };
+  const data = { items: [], dirty: [], loads: [], selected: new Set(), suggestions: [], suggestionsError: null, summary: null, showEarlier: false };
+  let cycleLoadId = null; // the load whose cycle is running; while set, every load action is disabled
   let suggestBusy = false; // one suggestion request at a time, so nothing is sent twice
 
   // ---------- API ----------
@@ -214,13 +215,33 @@
     }
   }
 
-  function advance(loadItem, node) {
-    return withBusy(node, () =>
-      perform('advance', async () => {
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // One press runs every remaining phase (washing, drying, finish) with a short pause between them.
+  // Each phase is its own server step, so stopping midway leaves the load consistent in its last stage.
+  async function runCycle(loadItem) {
+    if (cycleLoadId !== null) return;
+    cycleLoadId = loadItem.id;
+    render();
+    let stage = loadItem.stage;
+    try {
+      while (stage !== 'done') {
         const updated = await request('POST', '/laundry/loads/' + loadItem.id + '/advance');
-        Shell.toast('Load #' + updated.id + ' is now ' + updated.stage + '.', 'success');
-      })
-    );
+        stage = updated.stage;
+        data.loads = data.loads.map((l) => (l.id === updated.id ? updated : l));
+        render();
+        if (stage !== 'done') await sleep(L.CYCLE_STEP_MS);
+      }
+      cycleLoadId = null;
+      await refresh();
+      const done = data.loads.find((l) => l.id === loadItem.id);
+      const ironing = done ? done.itemIds.filter((id) => data.items.some((i) => i.id === id && String(i.status).toLowerCase() === 'ironing')).length : 0;
+      Shell.toast('Load #' + loadItem.id + ' is done.' + (ironing ? ' ' + ironing + (ironing === 1 ? ' item needs' : ' items need') + ' ironing.' : ''), 'success');
+    } catch (error) {
+      cycleLoadId = null;
+      Shell.toast(L.describeError(error.status || 0, error.serverMessage, 'advance') + ' Press Resume cycle to continue.', 'error');
+      await refresh();
+    }
   }
 
   function removeItem(loadItem, item, node) {
@@ -376,18 +397,37 @@
     return tracker;
   }
 
+  const FINISHED_VISIBLE = 3;
+
   function renderLoads() {
     if (data.loads.length === 0) {
       el.loads.replaceChildren(stateBox('No loads yet. Select dirty items above and create one.', false));
       return;
     }
     const itemById = new Map(data.items.map((item) => [item.id, item]));
-    const cards = L.sortLoads(data.loads).map((loadItem) => renderLoad(loadItem, itemById));
+    // Active loads always show. Finished loads are history: the latest few show, the rest sit
+    // behind a button so the page stays short.
+    const sorted = L.sortLoads(data.loads);
+    const active = sorted.filter((loadItem) => loadItem.stage !== 'done');
+    const finished = sorted.filter((loadItem) => loadItem.stage === 'done');
+    const visibleFinished = data.showEarlier ? finished : finished.slice(0, FINISHED_VISIBLE);
+    const cards = [...active, ...visibleFinished].map((loadItem) => renderLoad(loadItem, itemById));
+    const hidden = finished.length - FINISHED_VISIBLE;
+    if (hidden > 0) {
+      const label = data.showEarlier ? 'Hide earlier loads' : 'Show ' + hidden + (hidden === 1 ? ' earlier load' : ' earlier loads');
+      const toggle = button(label, 'btn btn-secondary earlier-toggle', () => {
+        data.showEarlier = !data.showEarlier;
+        renderLoads();
+      });
+      toggle.setAttribute('aria-expanded', String(data.showEarlier));
+      cards.push(toggle);
+    }
     el.loads.replaceChildren(...cards);
   }
 
   function renderLoad(loadItem, itemById) {
-    const card = h('article', 'card static');
+    const finished = loadItem.stage === 'done';
+    const card = h('article', 'card static' + (finished ? ' load-done' : ''));
     const head = h('div', 'load-head');
     head.append(
       h('h3', null, 'Load #' + loadItem.id),
@@ -395,30 +435,41 @@
       h('span', 'count-badge', loadItem.fabricGroup),
       h('span', 'muted num', loadItem.itemIds.length + (loadItem.itemIds.length === 1 ? ' item' : ' items'))
     );
+    if (finished) head.appendChild(h('span', 'status-chip status-clean load-finished', 'Finished'));
     card.append(head, renderTracker(loadItem.stage));
 
     const list = h('ul', 'list');
     let needIroning = 0;
     for (const id of loadItem.itemIds) {
       const item = itemById.get(id) || { id, name: 'Item #' + id, status: '' };
-      if (String(item.status).toLowerCase() === 'ironing') needIroning += 1;
+      if (!finished && String(item.status).toLowerCase() === 'ironing') needIroning += 1;
       const row = h('li', 'list-row');
       const text = h('div', 'grow');
       text.append(h('strong', null, item.name), h('div', 'muted', details(item)));
-      row.append(text, Shell.statusChip(item.status));
+      // A finished load is history: the item's current status would only confuse, so it is left out.
+      if (finished) row.append(text, h('span', 'muted washed-label', 'Washed'));
+      else row.append(text, Shell.statusChip(item.status));
       if (L.canRemoveItems(loadItem.stage)) {
-        row.appendChild(button('Remove', 'btn btn-secondary', (node) => removeItem(loadItem, item, node)));
+        const remove = button('Remove', 'btn btn-secondary', (node) => removeItem(loadItem, item, node));
+        remove.disabled = cycleLoadId !== null;
+        row.appendChild(remove);
       }
       list.appendChild(row);
     }
     card.appendChild(list);
 
     const footer = h('div', 'load-footer');
-    const label = L.advanceLabel(loadItem.stage);
+    const label = L.cycleLabel(loadItem.stage);
     if (label) {
-      footer.appendChild(button(label, 'btn', (node) => advance(loadItem, node)));
+      const running = cycleLoadId === loadItem.id;
+      const other = L.runningLoad(data.loads, loadItem.id);
+      const blocked = loadItem.stage === 'pending' && other !== null;
+      const start = button(running ? 'Running...' : label, 'btn', () => runCycle(loadItem));
+      start.disabled = cycleLoadId !== null || blocked;
+      footer.appendChild(start);
+      if (blocked) footer.appendChild(h('span', 'muted', 'Load #' + other.id + ' is running. You can start this one when it finishes.'));
     } else {
-      footer.appendChild(h('span', 'muted', 'This load is finished.'));
+      // A finished load says so with the "Finished" badge in its header; no footer text needed.
     }
     if (needIroning > 0) {
       const note = h('span', 'muted');

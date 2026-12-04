@@ -190,3 +190,50 @@ describe('SqliteItemRepository', () => {
     expect(items[0].name).toBe('Blue shirt');
   });
 });
+
+// The color filter is a case-insensitive "contains" match, and the same in the in-memory repository.
+import { InMemoryItemRepository } from '../../../src/repositories/implementations/InMemoryItemRepository';
+
+type Made = { repo: any; close: () => void };
+const BACKSLASH = String.fromCharCode(92);
+const makers: [string, () => Made][] = [
+  ['SqliteItemRepository', () => {
+    const db = new Database(':memory:');
+    initRecurringSchema(db);
+    return { repo: new SqliteItemRepository(db), close: () => { db.close(); } };
+  }],
+  ['InMemoryItemRepository', () => ({ repo: new InMemoryItemRepository(), close: () => undefined })],
+];
+
+describe.each(makers)('%s color filter', (_name, make) => {
+  const base = { userId: 1, category: 'Tops', season: 'Summer', fabric: 'cotton' };
+  let repo: any;
+  let close: () => void;
+
+  beforeEach(async () => {
+    ({ repo, close } = make());
+    await repo.create({ ...base, name: 'Light', color: 'Light blue' });
+    await repo.create({ ...base, name: 'Navy', color: 'Navy' });
+    await repo.create({ ...base, name: 'Percent', color: '100% red' });
+    await repo.create({ ...base, name: 'Under', color: 'off_white' });
+    await repo.create({ ...base, name: 'Slash', color: 'grey' + BACKSLASH + 'black' });
+  });
+  afterEach(() => close());
+
+  const names = async (color: string) => (await repo.findAll(1, { color })).map((i: any) => i.name).sort();
+
+  it('finds a color that contains the text, ignoring letter case', async () => {
+    expect(await names('Blue')).toEqual(['Light']);
+    expect(await names('NAV')).toEqual(['Navy']);
+    expect(await names('e')).toEqual(['Light', 'Percent', 'Slash', 'Under']);
+  });
+
+  it('treats %, _ and the backslash as ordinary characters', async () => {
+    expect(await names('%')).toEqual(['Percent']);
+    expect(await names('_')).toEqual(['Under']);
+    expect(await names('f_w')).toEqual(['Under']);
+    expect(await names('off w')).toEqual([]);
+    expect(await names(BACKSLASH)).toEqual(['Slash']);
+    expect(await names('y' + BACKSLASH + 'b')).toEqual(['Slash']);
+  });
+});

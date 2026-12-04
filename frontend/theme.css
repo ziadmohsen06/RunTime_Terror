@@ -14,6 +14,8 @@
   --accent-soft-fg: #1f4f45;
   --nav-hover: #e9ebe8;
   --on-accent: #ffffff;
+  /* Muted red for quiet destructive actions (Log out). */
+  --danger: #b42318;
   --shadow: 0 6px 18px rgb(0 0 0 / 0.08);
 
   /* Status colors: meaning, not decoration. */
@@ -43,6 +45,7 @@
   --nav-hover: #20252a;
   /* The spec's white button text is unreadable on the bright dark-mode accent. */
   --on-accent: #14171a;
+  --danger: #f97066;
   --shadow: 0 6px 18px rgb(0 0 0 / 0.4);
 
   --status-clean-bg: #17302b;
@@ -116,6 +119,7 @@ a { color: var(--accent); }
   padding: 24px 14px 18px;
   background: var(--surface);
   border-right: 1.5px solid var(--border);
+  overflow-y: auto; /* a short window scrolls the sidebar instead of cutting off Log out */
 }
 
 .brand {
@@ -134,34 +138,48 @@ a { color: var(--accent); }
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   flex: 1;
 }
 
+/* Nav rows, the theme toggle and Log out share one row height (40px). Link text lines up with the
+   brand text: 12px padding + 18px icon + 12px gap = the brand's 8px + 24px + 10px. */
 .nav a {
-  padding: 9px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 8px 12px;
   border-radius: 8px;
   color: var(--text);
   text-decoration: none;
   font-weight: 500;
+  font-size: 15px;
   transition: background-color 140ms ease-out, color 140ms ease-out;
 }
+.nav a svg { flex: none; }
 .nav a:hover { background: var(--nav-hover); }
+/* The current page: soft accent fill and a 3px accent bar on the left (an inset shadow, so the
+   row does not shift). */
 .nav a[aria-current="page"] {
   background: var(--accent-soft-bg);
   color: var(--accent-soft-fg);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.sidebar-footer { display: flex; flex-direction: column; gap: 8px; }
+/* Log out is set apart from the theme toggle by a 12px gap with a thin divider in the middle. */
+.sidebar-footer { display: flex; flex-direction: column; gap: 12px; }
 
 .theme-toggle,
 .logout {
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center; /* icon and label sit centered in the button */
+  gap: 10px;
   width: 100%;
-  padding: 9px 12px;
+  min-height: 46px;
+  padding: 8px 12px;
   border: 1.5px solid var(--border);
   border-radius: 8px;
   background: transparent;
@@ -174,7 +192,82 @@ a { color: var(--accent); }
 .logout:hover { background: var(--nav-hover); }
 .theme-toggle:active,
 .logout:active { transform: scale(0.97); }
-.theme-toggle svg { flex: none; }
+.theme-toggle svg,
+.logout svg { flex: none; }
+/* A quieter, text-style button in a muted danger color. The transparent border keeps its label in
+   line with the theme toggle's. */
+.logout {
+  position: relative;
+  border-color: transparent;
+  color: var(--danger);
+}
+.logout::before {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  top: -7.5px;
+  height: 1px;
+  background: var(--border);
+}
+
+.nav a:focus-visible,
+.theme-toggle:focus-visible,
+.logout:focus-visible,
+.menu-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Top bar: menu button (720px or less) + profile ----------
+   On wider screens it sits in the top right corner of .main, out of the page flow: it takes no
+   room (the h1 row keeps its place) and scrolls away with the page like any other content. */
+.main { position: relative; }
+.topbar {
+  position: absolute;
+  top: 16px;
+  right: 30px;
+  z-index: 50;
+}
+@media (max-width: 720px) {
+  .topbar { right: 16px; }
+}
+/* The page heading leaves room for the profile icon (36px + a 16px gap), so a long heading wraps
+   before it at any width. The icon's right inset equals .main's padding, so this lines up. */
+.main > h1:first-of-type { padding-right: calc(36px + 16px); }
+.menu-button {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.menu-button:hover { background: var(--nav-hover); }
+.drawer-backdrop { display: none; }
+
+/* ---------- Profile ----------
+   Just an icon for now: not clickable, so no hover, press or focus styles. */
+.profile { display: flex; }
+.profile-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 15px var(--font-heading);
+  cursor: default;
+  user-select: none;
+}
 
 /* Shown only when JavaScript is off; keeps the page links reachable. */
 .noscript-nav {
@@ -188,19 +281,54 @@ a { color: var(--accent); }
 
 @media (max-width: 720px) {
   .main { padding: 16px; }
+}
+
+/* Phones and narrow windows (720px or less): the sidebar becomes a drawer over the page, opened by
+   the menu button in the top bar.
+   Closed, it is moved off screen and hidden (so it is not in the tab order); the page gets the full
+   width. The top bar becomes a row above the heading: menu button left, profile icon right. */
+@media (max-width: 720px) {
   .sidebar {
-    flex: 1 1 100%;
-    width: 100%;
-    height: auto;
-    position: static;
-    border-right: 0;
-    border-bottom: 1.5px solid var(--border);
-    padding: 14px 16px;
-    gap: 12px;
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 200;
+    width: min(280px, 85vw);
+    height: 100vh;
+    height: 100dvh;
+    flex-direction: column;
+    gap: 20px;
+    padding: 24px 14px 18px;
+    overflow-y: auto;
+    border-right: 1.5px solid var(--border);
+    border-bottom: 0;
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 200ms ease-out, visibility 0s linear 200ms;
   }
-  .nav { flex-direction: row; flex-wrap: wrap; }
-  .sidebar-footer { flex-direction: row; }
-  .theme-toggle, .logout { width: auto; }
+  .sidebar.is-open {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow);
+    transition: transform 200ms ease-out;
+  }
+  .drawer-backdrop:not([hidden]) {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 150;
+    background: rgb(0 0 0 / 0.4);
+  }
+  .topbar {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .menu-button { display: inline-flex; }
+  .main > h1:first-of-type { padding-right: 0; }
 }
 
 /* ---------- Buttons ---------- */
@@ -259,37 +387,46 @@ a { color: var(--accent); }
   gap: 16px;
 }
 
-/* ---------- Item grid (Closet "My items"): horizontal cards in a 6-unit grid ----------
+/* ---------- Item grid (Closet "My items"): equal cards that fill the row ----------
    A modifier of .card-grid, so the Outfits, Laundry, Ironing and Wear log grids stay as they are.
-   Photo cards span 3 units, text-only cards 2, so two or three of them fill a row. The only
-   space between cards is the grid gap: the card margin is removed. */
+   Equal-width cards on a grid that always fills the row. A card with a photo keeps the 112px photo
+   in its right column. Every card has the same fixed height. */
 .card-grid.item-grid {
-  grid-template-columns: repeat(6, 1fr);
-  grid-auto-flow: dense;
+  display: grid;
+  /* Equal columns that fill the whole row: as many 300px+ columns as fit, stretched to share the
+     leftover width, so the row never ends in a strip of empty space. One column on phones. */
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 16px;
+  align-items: stretch;
 }
+/* One height for every card (photo or not, long name or not, every screen size): the tallest
+   allowed content, a two-line name + status + three detail lines (about 201px), with room to spare.
+   In em so it grows with the user's text size: 13.6em is 204px at the 15px body size. The 112px
+   photo (+ 2 x 20px padding) fits inside it. items.css clamps the name and the detail lines to match. */
 .item-grid > .card {
+  height: 13.6em;
+  box-sizing: border-box;
   margin: 0;
-  grid-column: span 2;
   display: flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
+  gap: 12px;
+  text-align: left;
   min-width: 0;
 }
-.item-grid > .card.has-photo {
-  grid-column: span 3;
-  justify-content: space-between;
-  text-align: left;
-  gap: 16px;
-}
-/* A last photo card that would leave a one-unit hole before the text-only cards takes the full row. */
-.item-grid > .card.span-6 { grid-column: span 6; }
-.item-grid .item-body { min-width: 0; }
+/* The 32px pen (10px from the top right corner) sits above the photo, which is centred
+   vertically and starts lower than the pen ends, so the photo needs no column of its own.
+   The card is a size container so the photo can shrink on narrow cards (see .item-photo). */
+.item-grid > .card.has-photo { container-type: inline-size; }
+.item-grid .item-body { flex: 1; min-width: 0; }
+/* The photo gives up width before the text does: the text block keeps at least 150px (fits
+   "Fabric: Cotton fleece" or "Jackets · Navy blue" on one line), and the photo shrinks from 112px
+   down to 72px on narrow cards (phones, and two cards per row around 900px). 162px = 150px text
+   + the 12px gap. Longer user text still ends in "…", with the full text on hover. */
 .item-grid .item-photo {
   flex: none;
-  width: 94px;
-  height: 94px;
+  width: clamp(72px, calc(100cqi - 162px), 112px);
+  height: auto;
+  aspect-ratio: 1;
   border-radius: 8px;
   object-fit: cover;
   background: var(--nav-hover);
@@ -303,13 +440,6 @@ a { color: var(--accent); }
   transform: translateY(-2px);
   box-shadow: var(--shadow);
 }
-@media (max-width: 640px) {
-  .card-grid.item-grid { grid-template-columns: 1fr; }
-  .item-grid > .card,
-  .item-grid > .card.has-photo,
-  .item-grid > .card.span-6 { grid-column: 1 / -1; }
-}
-
 /* ---------- Chips ---------- */
 .chip {
   display: inline-flex;
@@ -392,6 +522,49 @@ input:focus, select:focus, textarea:focus {
   border-color: var(--accent);
 }
 input:disabled, select:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* ---------- Dropdowns (select) ----------
+   Every select on the site. Browsers without the customizable select keep their own list, tinted
+   with the accent and following the light/dark color-scheme set on <html>. */
+select { accent-color: var(--accent); cursor: pointer; }
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) { appearance: base-select; }
+  select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  select::picker-icon {
+    color: var(--muted);
+    transition: rotate 140ms ease-out;
+  }
+  select:open::picker-icon { rotate: 180deg; }
+  ::picker(select) {
+    margin-top: 4px;
+    padding: 4px;
+    background: var(--surface);
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+  }
+  option {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font: inherit;
+    color: var(--text);
+  }
+  option:hover,
+  option:focus-visible {
+    background: var(--accent-soft-bg);
+    color: var(--accent-soft-fg);
+    outline: none;
+  }
+  option:checked { font-weight: 600; }
+  option::checkmark { color: var(--accent); }
+}
 
 /* ---------- Lists and tables ---------- */
 .list { list-style: none; margin: 0; padding: 0; }
@@ -477,3 +650,27 @@ th { font-size: 13px; font-weight: 600; color: var(--muted); }
 
 /* A link that looks like a button. */
 a.btn { text-decoration: none; }
+
+/* ---------- Page header row: title and intro on the left, page actions on the right ---------- */
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 20px;
+  padding-right: 52px; /* keeps the actions clear of the profile icon in the top-right corner */
+}
+.page-head h1 { margin-bottom: 4px; }
+.page-head p { margin: 0; }
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Placeholder blocks shown while a list loads. */
+.skeleton {
+  border-radius: 12px;
+  background: var(--nav-hover);
+  min-height: 140px;
+  animation: skeleton-pulse 1.2s ease-in-out infinite;
+}
+@keyframes skeleton-pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }

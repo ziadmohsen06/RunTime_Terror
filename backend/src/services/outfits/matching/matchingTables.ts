@@ -4,7 +4,7 @@ import { Season } from '../../../domain/enums/Season';
 // The team's matching decisions, as data. The README shows the same tables:
 // change both together.
 
-export type OutfitSlot = 'top' | 'bottom' | 'full' | 'outerwear' | 'shoes';
+export type OutfitSlot = 'top' | 'bottom' | 'full' | 'outerwear' | 'shoes' | 'accessory';
 
 interface CategoryRule {
   slot: OutfitSlot;
@@ -44,6 +44,8 @@ const CATEGORY_RULES: Readonly<Record<string, CategoryRule>> = {
   heels: { slot: 'shoes', occasions: [WORK, FORMAL] },
   boots: { slot: 'shoes', occasions: [CASUAL, WORK] },
   sandals: { slot: 'shoes', occasions: [CASUAL] },
+
+  accessory: { slot: 'accessory', occasions: [CASUAL, WORK, FORMAL, SPORT] },
 };
 
 const CATEGORY_ALIASES: Readonly<Record<string, string>> = {
@@ -55,6 +57,7 @@ const CATEGORY_ALIASES: Readonly<Record<string, string>> = {
   trainers: 'sneakers',
   dresses: 'dress',
   blouses: 'blouse',
+  accessories: 'accessory',
 };
 
 // Black, white and friends go with every color, known or not.

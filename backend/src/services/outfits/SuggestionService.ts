@@ -66,6 +66,7 @@ export class SuggestionService {
       full: best(slots.full),
       outerwear: best(slots.outerwear),
       shoes: best(slots.shoes),
+      accessory: best(slots.accessory),
     };
   }
 

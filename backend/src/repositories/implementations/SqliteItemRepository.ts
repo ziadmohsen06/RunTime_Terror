@@ -8,6 +8,11 @@ import {
   ItemPatch,
 } from '../interfaces/IItemRepository';
 
+// Makes user text safe inside a LIKE pattern that uses ESCAPE '\': %, _ and \ match themselves.
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (char) => '\\' + char);
+}
+
 interface ItemRow {
   id: number;
   user_id: number;
@@ -77,12 +82,15 @@ export class SqliteItemRepository implements IItemRepository {
     }
 
     if (filter.color) {
-      conditions.push('color = ? COLLATE NOCASE');
-      values.push(filter.color);
+      // Contains, ignoring letter case ("Blue" finds "Light blue"). The search text stays a bound
+      // parameter; %, _ and \ in it are escaped so they match themselves, not any text.
+      conditions.push("color LIKE ? ESCAPE '\\'");
+      values.push('%' + escapeLike(filter.color) + '%');
     }
 
     if (filter.season) {
-      conditions.push('season = ? COLLATE NOCASE');
+      // A season filter also finds items worn all year ("All Season").
+      conditions.push("(season = ? COLLATE NOCASE OR season = 'All Season' COLLATE NOCASE)");
       values.push(filter.season);
     }
 

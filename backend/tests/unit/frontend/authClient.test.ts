@@ -20,6 +20,8 @@ function loadClient({ page = '/index.html', token, user, status = 200 }: Options
 
   const calls: { url: string; method?: string; body?: string; headers: Headers }[] = [];
   const redirects: string[] = [];
+  // Stands in for the page's <main>: records whether its content was removed.
+  const main = { cleared: false, replaceChildren: () => void (main.cleared = true) };
 
   const sandbox: Record<string, any> = {
     localStorage: {
@@ -28,8 +30,9 @@ function loadClient({ page = '/index.html', token, user, status = 200 }: Options
       removeItem: (key: string) => void store.delete(key),
     },
     location: { pathname: page, replace: (url: string) => redirects.push(url) },
-    document: { addEventListener: () => undefined },
+    document: { addEventListener: () => undefined, querySelectorAll: (selector: string) => (selector === 'main' ? [main] : []) },
     Headers,
+    URLSearchParams,
     fetch: async (url: string, init: { method?: string; body?: string; headers: Headers }) => {
       calls.push({ url, ...init });
       return { status };
@@ -38,7 +41,7 @@ function loadClient({ page = '/index.html', token, user, status = 200 }: Options
   sandbox.window = sandbox;
   vm.runInNewContext(source, sandbox);
 
-  return { sandbox, store, calls, redirects };
+  return { sandbox, store, calls, redirects, main };
 }
 
 describe('frontend auth client', () => {
@@ -76,8 +79,8 @@ describe('frontend auth client', () => {
       expect(store.get('closet.token')).toBe('abc');
     });
 
-    it('clears the session and goes to the login page on a 401', async () => {
-      const { sandbox, store, redirects } = loadClient({
+    it('clears the session and the page, and goes to the login page saying the session expired, on a 401', async () => {
+      const { sandbox, store, redirects, main } = loadClient({
         page: '/wear-log.html',
         token: 'old',
         user: { id: 1, email: 'sara@example.com' },
@@ -88,7 +91,16 @@ describe('frontend auth client', () => {
 
       expect(store.has('closet.token')).toBe(false);
       expect(store.has('closet.user')).toBe(false);
-      expect(redirects).toEqual(['login.html?next=wear-log.html']);
+      expect(main.cleared).toBe(true);
+      expect(redirects).toEqual(['login.html?next=wear-log.html&reason=expired']);
+    });
+
+    it('leaves the page content alone on a good response', async () => {
+      const { sandbox, main } = loadClient({ token: 'abc', status: 200 });
+
+      await sandbox.authFetch('/items');
+
+      expect(main.cleared).toBe(false);
     });
   });
 

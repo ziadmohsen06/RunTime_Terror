@@ -131,8 +131,12 @@
 
   function renderOutfits() {
     const chosen = el.outfitChoice.value;
+    // Placeholder shows in the closed box only; it is never a pickable choice.
+    const placeholder = new Option(data.outfits.length ? 'Choose an outfit' : 'No saved outfits yet', '', true, true);
+    placeholder.disabled = true;
+    placeholder.hidden = data.outfits.length > 0;
     el.outfitChoice.replaceChildren(
-      new Option(data.outfits.length ? 'Choose an outfit' : 'No saved outfits yet', ''),
+      placeholder,
       ...data.outfits.map((outfit) => new Option(outfit.name, String(outfit.id)))
     );
     if (data.outfits.some((outfit) => String(outfit.id) === chosen)) el.outfitChoice.value = chosen;

@@ -42,11 +42,22 @@
     return currentPage() === LOGIN_PAGE;
   }
 
-  // Remembers which page the visitor wanted, so login can bring them back to it.
-  function goToLogin() {
+  // Remembers which page the visitor wanted, so login can bring them back to it. reason
+  // 'expired' tells the login page to say the session ran out (not just "log in").
+  function goToLogin(reason) {
     const page = currentPage();
-    const next = page && page !== LOGIN_PAGE ? `?next=${encodeURIComponent(page)}` : '';
-    location.replace(LOGIN_PAGE + next);
+    const params = new URLSearchParams();
+    if (page && page !== LOGIN_PAGE) params.set('next', page);
+    if (reason) params.set('reason', reason);
+    const query = params.toString();
+    location.replace(LOGIN_PAGE + (query ? '?' + query : ''));
+  }
+
+  // The page's private content (item names, logs...) is removed at once, so it does not stay on
+  // screen while the browser goes to the login page.
+  function hidePrivateContent() {
+    if (!document.querySelectorAll) return;
+    for (const main of document.querySelectorAll('main')) main.replaceChildren();
   }
 
   function logout() {
@@ -55,7 +66,8 @@
   }
 
   // Use this instead of fetch() for every call to the API: it adds the token, and a 401
-  // (missing, expired or invalid token) sends the visitor back to the login page.
+  // (missing, expired or invalid token) clears the page and sends the visitor back to the login
+  // page, which says the session has expired.
   async function authFetch(url, options) {
     const settings = options || {};
     const headers = new Headers(settings.headers || {});
@@ -67,7 +79,8 @@
     const response = await fetch(url, Object.assign({}, settings, { headers }));
     if (response.status === 401) {
       clearSession();
-      goToLogin();
+      hidePrivateContent();
+      goToLogin('expired');
     }
     return response;
   }
