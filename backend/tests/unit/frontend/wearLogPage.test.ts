@@ -169,23 +169,36 @@ describe('WearLogLogic history', () => {
 
 });
 
-// History: one expandable row per day (US-W13).
-describe('WearLogLogic history rows', () => {
+// History: one block per day with item photos (US-W13).
+describe('WearLogLogic history blocks', () => {
   const logic = loadLogic();
   const items = [
-    { id: 1, name: 'white tee', category: 'Tops', color: 'white' },
-    { id: 2, name: 'jeans', category: 'Bottoms', color: 'blue' },
-    { id: 3, name: 'adidas', category: 'Shoes', color: '' },
+    { id: 1, name: 'white tee', category: 'Tops', photoUrl: 'https://x.test/tee.png' },
+    { id: 2, name: 'jeans', category: 'Bottoms' },
+    { id: 3, name: 'adidas', category: 'Shoes', photoUrl: '' },
   ];
 
-  it('makes one row per day, newest first, with each item and its "Category · color"', () => {
+  it('lists the thumbnails of a day: name, category and photo link', () => {
+    expect(plain(logic.thumbnailList([1, 2, 3], items))).toEqual([
+      { name: 'white tee', category: 'Tops', photoUrl: 'https://x.test/tee.png' },
+      { name: 'jeans', category: 'Bottoms', photoUrl: '' },
+      { name: 'adidas', category: 'Shoes', photoUrl: '' },
+    ]);
+  });
+
+  it('still shows an item that was deleted after it was worn', () => {
+    expect(plain(logic.thumbnailList([5], []))).toEqual([{ name: 'Removed item', category: '', photoUrl: '' }]);
+  });
+
+  it('makes one block per day, newest first', () => {
     const logs = [
       { id: 1, itemIds: [2], wornOn: '2026-11-30' },
       { id: 2, itemIds: [1, 3], wornOn: '2026-12-04' },
     ];
-    expect(plain(logic.groupByDay(logs, items))).toEqual([
-      { date: '2026-12-04', items: [{ name: 'white tee', detail: 'Tops · white' }, { name: 'adidas', detail: 'Shoes' }] },
-      { date: '2026-11-30', items: [{ name: 'jeans', detail: 'Bottoms · blue' }] },
+    const days = logic.groupByDay(logs, items);
+    expect(plain(days.map((d: any) => [d.date, d.items.map((i: any) => i.name)]))).toEqual([
+      ['2026-12-04', ['white tee', 'adidas']],
+      ['2026-11-30', ['jeans']],
     ]);
   });
 
@@ -199,13 +212,7 @@ describe('WearLogLogic history rows', () => {
     expect(plain(days[0].items.map((item: any) => item.name))).toEqual(['jeans', 'white tee']);
   });
 
-  it('still shows an item that was deleted after it was worn', () => {
-    expect(plain(logic.groupByDay([{ id: 9, itemIds: [5], wornOn: '2026-11-01' }], []))).toEqual([
-      { date: '2026-11-01', items: [{ name: 'Removed item', detail: '' }] },
-    ]);
-  });
-
-  it('gives no rows for no logs, and does not change the list it is given', () => {
+  it('gives no blocks for no logs, and does not change the list it is given', () => {
     expect(plain(logic.groupByDay([], items))).toEqual([]);
     const logs = [
       { id: 1, itemIds: [2], wornOn: '2026-11-30' },
@@ -224,50 +231,53 @@ describe('WearLogLogic history rows', () => {
     expect(logic.dayLabel(date)).toBe(label);
   });
 
-  it('previews the first three item names, with an ellipsis only when there are more', () => {
-    expect(logic.previewText(['white tee', 'jeans'])).toBe('white tee, jeans');
-    expect(logic.previewText(['white tee', 'jeans', 'adidas'])).toBe('white tee, jeans, adidas');
-    expect(logic.previewText(['white tee', 'jeans', 'adidas', 'cap'])).toBe('white tee, jeans, adidas…');
-  });
-
-  it('starts with only the most recent day open, and keeps what the person opened or closed', () => {
-    const choices = new Map<string, boolean>();
-    expect(logic.isDayOpen('2026-12-04', '2026-12-04', choices)).toBe(true);
-    expect(logic.isDayOpen('2026-11-30', '2026-12-04', choices)).toBe(false);
-    choices.set('2026-12-04', false);
-    choices.set('2026-11-30', true);
-    expect(logic.isDayOpen('2026-12-04', '2026-12-04', choices)).toBe(false);
-    expect(logic.isDayOpen('2026-11-30', '2026-12-04', choices)).toBe(true);
+  it.each([
+    ['2026-12-04', '2026-12-04', 4, 'Today \u00b7 4 items'],
+    ['2026-12-03', '2026-12-04', 2, 'Yesterday \u00b7 2 items'],
+    ['2026-12-02', '2026-12-04', 2, '2 items'],
+    ['2026-12-31', '2027-01-01', 1, 'Yesterday \u00b7 1 item'],
+    ['2026-02-28', '2026-03-01', 1, 'Yesterday \u00b7 1 item'],
+  ])('under %s, seen on %s with %i worn, writes "%s"', (date, today, count, text) => {
+    expect(logic.dayMeta(date, today, count)).toBe(text);
   });
 });
 
-describe('wear history rows (page wiring)', () => {
+describe('wear history photo blocks (page wiring)', () => {
   const js = read('wear-log.js');
   const css = read('wear-log.css');
 
-  it('makes each day a real button that says whether it is open and what it controls', () => {
-    expect(js).toMatch(/h\('button', 'wear-day-toggle'\)/);
-    expect(js).toMatch(/toggle\.type = 'button';/);
-    expect(js).toContain("toggle.setAttribute('aria-expanded', String(open));");
-    expect(js).toContain("toggle.setAttribute('aria-controls', panel.id);");
-    expect(js).toMatch(/panel\.hidden = !open;/);
-  });
-
-  it('keeps the ISO date as the tooltip and uses the pure helpers', () => {
-    expect(js).toMatch(/toggle\.title = day\.date;/);
-    for (const call of ['L.groupByDay(', 'L.dayLabel(', 'L.previewText(', 'L.isDayOpen(', 'L.filterHistory(']) {
+  it('wires the pure helpers, with the ISO date as the tooltip of the date', () => {
+    for (const call of ['L.groupByDay(', 'L.dayLabel(', 'L.dayMeta(', 'L.filterHistory(']) {
       expect(js).toContain(call);
     }
+    expect(js).toMatch(/date\.title = day\.date;/);
+    expect(js).toContain("emptyRow(data.logs.length ? 'No wears in this period.' : 'Nothing logged yet.')");
   });
 
-  it('draws the chevron as an SVG: down when open, right when closed', () => {
-    expect(js).toMatch(/createElementNS\([^)]*'svg'\)|createElementNS\(SVG_NS, 'svg'\)/);
-    expect(css).toMatch(/\.wear-day-toggle\[aria-expanded="true"\] \.wear-chevron \{ transform: rotate\(90deg\); \}/);
+  it('loads photos lazily, swaps a broken one for the icon tile and shows the full name on hover', () => {
+    expect(js).toContain('lazy: true');
+    expect(js).toMatch(/replaceWith\(/);
+    expect(js).toMatch(/\.title = item\.name;/);
+    expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
 
-  it('cuts a long preview with an ellipsis and really hides a closed day', () => {
-    expect(css).toMatch(/\.wear-preview \{[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
-    expect(css).toMatch(/\.wear-day-items\[hidden\] \{ display: none; \}/);
+  it('no longer has expandable rows', () => {
+    expect(js + css + read('wear-log-logic.js')).not.toMatch(/wear-day-toggle|wear-chevron|isDayOpen|previewText/);
+  });
+
+  it('separates days with a thin line only: no boxes around a day', () => {
+    const day = /\.wear-day \{([^}]*)\}/.exec(css)![1];
+    expect(day).toMatch(/grid-template-columns: 88px minmax\(0, 1fr\);/);
+    expect(day).toMatch(/border-bottom: 1px solid var\(--border\);/);
+    expect(day).not.toMatch(/border-radius|box-shadow|background|border: /);
+  });
+
+  it('shows square cropped thumbnails: up to 4 in a row, 3 on tablets, 2 on phones', () => {
+    expect(css).toMatch(/\.wear-thumbs \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 160px\)\);/);
+    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(3, minmax\(0, 160px\)\); \}/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(2, minmax\(0, 160px\)\); \}/);
+    expect(css).toMatch(/\.wear-thumb-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
+    expect(css).toMatch(/\.wear-thumb-name \{[^}]*text-align: center;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
   });
 });
 
