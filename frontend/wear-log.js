@@ -190,6 +190,7 @@
     const tile = h('button', 'wear-pick');
     tile.type = 'button';
     tile.dataset.id = String(item.id);
+    tile.title = item.name; // the name is cut short under a small photo
     tile.setAttribute('role', 'checkbox');
     tile.setAttribute('aria-checked', String(view.selected.includes(item.id)));
     const check = h('span', 'wear-pick-check', '✓');

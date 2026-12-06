@@ -315,7 +315,7 @@ describe('Pick items layout (page wiring)', () => {
     expect(js).toMatch(/\.type = 'button';/);
     expect(js).toContain("setAttribute('role', 'checkbox')");
     expect(js).toContain("setAttribute('aria-checked', ");
-    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \{[^}]*var\(--accent\)/);
+    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-photo \{[^}]*var\(--accent\)/);
     expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-check \{/);
   });
 
@@ -352,6 +352,13 @@ describe('Pick items layout (page wiring)', () => {
     expect(css).toMatch(/\.wear-pick-grid \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(0, 140px\)\);[^}]*justify-content: start;/);
     expect(css).not.toMatch(/\.wear-pick-grid \{ grid-template-columns: repeat\(2/);
     expect(css).toMatch(/\.wear-pick-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
+  });
+
+  // Beside the summary, a long list of items would leave a tall blank column under the summary box.
+  // So with two panes the picker scrolls inside the card; on one column the page scrolls as usual.
+  it('lets the picker scroll inside a limited height beside the summary, and only there', () => {
+    expect(css).toMatch(/@media \(min-width: 900px\) \{\s*\.wear-pick-grid \{[^}]*max-height: 440px;[^}]*overflow-y: auto;[^}]*padding: 4px;/);
+    expect(/\.wear-pick-grid \{([^}]*)\}/.exec(css)![1]).not.toMatch(/max-height|overflow/);
   });
 
   it('draws no card around a tile: the picked photo gets the accent outline instead', () => {
