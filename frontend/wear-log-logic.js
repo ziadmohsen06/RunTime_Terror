@@ -162,9 +162,18 @@
     });
   }
 
-  function summaryText(count) {
-    if (count === 0) return "Pick items to build today's outfit.";
-    return count + (count === 1 ? ' item' : ' items') + ' selected';
+  // The bar is there only while something is picked.
+  const barVisible = (count) => count > 0;
+
+  // What a screen reader hears when the selection changes: "3 items selected for today".
+  function selectionAnnouncement(count, choice, picked, today) {
+    if (count === 0) return '';
+    const text = count + (count === 1 ? ' item' : ' items') + ' selected';
+    if (choice === 'today') return text + ' for today';
+    if (choice === 'yesterday') return text + ' for yesterday';
+    if (!picked) return text;
+    const year = picked.slice(0, 4);
+    return text + ' for ' + dayLabel(picked) + (year === today.slice(0, 4) ? '' : ' ' + year);
   }
 
   function timesLabel(count) {
@@ -209,7 +218,8 @@
     removeSelection,
     keepSelection,
     summaryItems,
-    summaryText,
+    barVisible,
+    selectionAnnouncement,
     buildLogRequest,
     canSubmit,
     submitLabel,

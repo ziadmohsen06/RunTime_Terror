@@ -14,10 +14,11 @@
     dateChips: document.getElementById('dateChips'),
     pickedDate: document.getElementById('pickedDate'),
     categoryChips: document.getElementById('categoryChips'),
-    summary: document.getElementById('summary'),
-    summaryDate: document.getElementById('summaryDate'),
+    bar: document.getElementById('selectionBar'),
+    barDate: document.getElementById('barDate'),
+    barChips: document.getElementById('barChips'),
+    barActions: document.getElementById('barActions'),
     summaryStatus: document.getElementById('summaryStatus'),
-    summaryList: document.getElementById('summaryList'),
     outfitChoice: document.getElementById('outfitChoice'),
     itemPicker: document.getElementById('itemPicker'),
     logButton: document.getElementById('logButton'),
@@ -118,8 +119,8 @@
     // A saved outfit replaces the item picker, so the two are never sent together.
     el.itemsPanel.hidden = mode === 'outfit';
     el.outfitPanel.hidden = mode !== 'outfit';
-    // One submit button for both tabs: in the summary pane, or under the outfit fields.
-    (mode === 'outfit' ? el.outfitPanel : el.summary).appendChild(el.logButton);
+    // One submit button for both tabs: in the bar, or under the outfit fields.
+    (mode === 'outfit' ? el.outfitPanel : el.barActions).appendChild(el.logButton);
     updateButton();
   }
 
@@ -148,7 +149,7 @@
   function pickDate(choice) {
     view.date = choice;
     renderDateChips();
-    renderSummary();
+    renderBar();
     if (choice !== 'pick') return;
     el.pickedDate.focus();
     try {
@@ -216,38 +217,66 @@
     el.itemPicker.replaceChildren(...L.filterByCategory(data.items, view.category).map(pickTile));
   }
 
-  // Updates the ticks in place (so focus and loaded photos stay) and redraws the summary.
+  // Updates the ticks in place (so focus and loaded photos stay) and redraws the bar.
   function renderSelection() {
     for (const tile of el.itemPicker.querySelectorAll('.wear-pick')) {
       tile.setAttribute('aria-checked', String(view.selected.includes(Number(tile.dataset.id))));
     }
-    renderSummary();
+    renderBar();
   }
 
   function removePicked(id, index) {
     view.selected = L.removeSelection(view.selected, id);
     renderSelection();
-    // The pressed button is gone: move on to the next one, or back to the grid.
-    const left = el.summaryList.querySelectorAll('button');
+    // The pressed button is gone: move on to the next chip, or back to the grid.
+    const left = el.barChips.querySelectorAll('button');
     const next = left[Math.min(index, left.length - 1)] || el.itemPicker.querySelector('.wear-pick');
     if (next) next.focus();
   }
 
-  function renderSummary() {
-    el.summaryDate.textContent = L.dateHeading(view.date, el.pickedDate.value, todayIso());
+  // The bar slides up with the first pick and away with the last. It is taken out of the page
+  // (hidden) once it has faded out, so it never leaves an empty box.
+  let barTimer = null;
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function hideBarNow() {
+    clearTimeout(barTimer);
+    if (!el.bar.classList.contains('is-visible')) el.bar.hidden = true;
+  }
+
+  function showBar(visible) {
+    clearTimeout(barTimer);
+    if (visible) {
+      if (el.bar.hidden) {
+        el.bar.hidden = false;
+        void el.bar.offsetHeight; // lets the slide start from the hidden position
+      }
+      el.bar.classList.toggle('is-visible', true);
+      return;
+    }
+    el.bar.classList.toggle('is-visible', false);
+    if (el.bar.hidden) return;
+    if (reducedMotion()) hideBarNow();
+    else barTimer = setTimeout(hideBarNow, 300); // if no transition end arrives
+  }
+
+  function renderBar() {
+    const today = todayIso();
     const picked = L.summaryItems(view.selected, data.items);
-    el.summaryStatus.textContent = L.summaryText(picked.length);
-    el.summaryList.replaceChildren(
+    el.barDate.textContent = L.dateHeading(view.date, el.pickedDate.value, today);
+    el.summaryStatus.textContent = L.selectionAnnouncement(picked.length, view.date, el.pickedDate.value, today);
+    el.barChips.replaceChildren(
       ...picked.map((entry, index) => {
-        const row = h('li', 'wear-selected-row');
-        const remove = h('button', 'wear-remove', '×');
+        const chip = h('li', 'wear-chip');
+        const remove = h('button', 'wear-chip-remove', '×');
         remove.type = 'button';
         remove.setAttribute('aria-label', entry.removeLabel);
         remove.addEventListener('click', () => removePicked(entry.id, index));
-        row.append(h('span', null, entry.name), remove);
-        return row;
+        chip.append(h('span', null, entry.name), remove);
+        return chip;
       })
     );
+    showBar(L.barVisible(picked.length));
     updateButton();
   }
 
@@ -354,7 +383,7 @@
     renderStats();
     renderHistoryChips();
     renderHistory();
-    renderSummary();
+    renderBar();
   }
 
   function showLoadFailure(error) {
@@ -419,12 +448,15 @@
     const chip = event.target.closest('.chip');
     if (chip) setMode(chip.dataset.mode);
   });
-  el.pickedDate.addEventListener('input', renderSummary);
+  el.bar.addEventListener('transitionend', (event) => {
+    if (event.target === el.bar && event.propertyName === 'opacity') hideBarNow();
+  });
+  el.pickedDate.addEventListener('input', renderBar);
   el.outfitChoice.addEventListener('change', updateButton);
   el.form.addEventListener('submit', submit);
 
   setMode('items');
   renderDateChips();
-  renderSummary();
+  renderBar();
   load();
 })();
