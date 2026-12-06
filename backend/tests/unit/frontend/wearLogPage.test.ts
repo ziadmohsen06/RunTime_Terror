@@ -375,19 +375,26 @@ describe('Pick items layout (page wiring)', () => {
   });
 
   // The grid uses the whole panel: 6 per row on wide screens, 4 on tablets, 3 on phones.
-  it('fills the width: auto-fill tiles of at least 110px, at most 6 per row, 4 on tablets, 3 on phones', () => {
+  // Columns share the leftover width, so every row ends flush with the panel; 3 per row on phones.
+  it('fills the width: auto-fill columns of at least --thumb-size, 12px apart in a row and 14px between rows', () => {
     const grid = rule('.wear-pick-grid');
     expect(grid).toMatch(/display: grid;/);
-    expect(grid).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(max\(110px, calc\(\(100% - 80px\) \/ 6\)\), 1fr\)\);/);
-    expect(grid).toMatch(/gap: 16px;/);
-    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(4, minmax\(0, 1fr\)\); \}/);
+    expect(grid).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(var\(--thumb-size\), 1fr\)\);/);
+    expect(grid).toMatch(/gap: 14px 12px;/);
     expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
-    expect(grid).not.toMatch(/max-height|overflow/);
+    expect(css).not.toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-pick-grid/);
+    expect(grid).not.toMatch(/max-height|overflow|margin|min-height/);
   });
 
-  it('keeps the photo of a tile at the top of the tile, square and cropped, with a 10px radius', () => {
+  it('keeps the vertical space tight: no minimum height, and the bar follows the grid directly', () => {
+    expect(css).not.toMatch(/min-height/);
+    expect(rule('.wear-bar')).toMatch(/margin-top: 14px;/);
+    expect(rule('.wear-toolbar')).toMatch(/margin-bottom: 14px;/);
+  });
+
+  it('keeps the photo of a tile at the top of the tile and square, like the History thumbnails', () => {
     expect(rule('.wear-pick')).toMatch(/display: flex;\s*flex-direction: column;\s*justify-content: flex-start;/);
-    expect(rule('.wear-pick-photo')).toMatch(/aspect-ratio: 1;[^}]*border-radius: 10px;[^}]*object-fit: cover;/);
+    expect(css).toMatch(/\.wear-thumb-photo,\s*\.wear-pick-photo \{[^}]*width: 100%;[^}]*aspect-ratio: 1;/);
   });
 
   it('draws no card around a tile, and no movement on hover', () => {
@@ -399,9 +406,10 @@ describe('Pick items layout (page wiring)', () => {
     expect(css).not.toMatch(/\.wear-pick:hover \{[^}]*transform/);
   });
 
-  it('writes the name in 14px/600 and "category · color" in 12px muted, 10px under the photo', () => {
-    expect(rule('.wear-pick-name')).toMatch(/margin-top: 10px;[^}]*font-size: 14px;[^}]*font-weight: 600;/);
+  it('writes the name in 14px/600 on one line, and "category · color" in 12px muted, under the photo', () => {
+    expect(rule('.wear-pick-name')).toMatch(/white-space: nowrap;[^}]*text-overflow: ellipsis;[^}]*font-size: 14px;[^}]*font-weight: 600;/);
     expect(rule('.wear-pick-meta')).toMatch(/font-size: 12px;[^}]*color: var\(--muted\);/);
+    expect(js).toMatch(/tile\.title = item\.name;/);
   });
 
   it('marks the picked photo with a 2px accent outline, dims it on hover and rings it for the keyboard', () => {
@@ -411,8 +419,10 @@ describe('Pick items layout (page wiring)', () => {
     expect(rule('.wear-pick-check')).toMatch(/top: 6px;[^}]*right: 6px;[^}]*border-radius: 50%;/);
   });
 
-  it('tints the icon tile quietly in the picker', () => {
-    expect(rule('.wear-pick .wear-icon-tile')).toMatch(/background: var\(--nav-hover\);[^}]*color: var\(--muted\);/);
+  it('uses the History icon tile for items with no photo or a broken one', () => {
+    expect(js).toMatch(/ItemPhoto\.tile\(item\.category, className \+ ' wear-icon-tile'\)/);
+    expect(js).toMatch(/photoNode\(item, 'wear-pick-photo'\)/);
+    expect(js).toMatch(/photoNode\(item, 'wear-thumb-photo'\)/);
   });
 
   // ---------- The bar ----------
@@ -586,13 +596,26 @@ describe('wear history photo blocks (page wiring)', () => {
     expect(day).not.toMatch(/border-radius|box-shadow|background|border: /);
   });
 
-  it('shows square cropped thumbnails of at most 140px: up to 4 in a row, 3 on tablets, 2 on phones', () => {
-    expect(css).toMatch(/\.wear-thumbs \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 140px\)\);/);
+  // The size, radius and fill of a thumbnail are defined once and shared with the tiles of the log form.
+  it('sizes the thumbnails from the shared --thumb-size: up to 4 in a row, 3 on tablets, 2 on phones', () => {
+    expect(css).toMatch(/:root \{[^}]*--thumb-size: 140px;[^}]*--thumb-radius: 8px;/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*:root \{ --thumb-size: 96px; \}/);
+    expect(css).toMatch(/\.wear-thumbs \{[^}]*grid-template-columns: repeat\(4, minmax\(0, var\(--thumb-size\)\)\);/);
     expect(css).toMatch(/\.wear-thumbs \{[^}]*justify-content: start;/);
-    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(3, minmax\(0, 140px\)\); \}/);
-    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(2, minmax\(0, 140px\)\); \}/);
-    expect(css).toMatch(/\.wear-thumb-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
-    expect(css).toMatch(/\.wear-thumb-name \{[^}]*text-align: center;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(3, minmax\(0, var\(--thumb-size\)\)\); \}/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(2, minmax\(0, var\(--thumb-size\)\)\); \}/);
+    expect(css).not.toMatch(/minmax\(0, 1[0-9][0-9]px\)/);
+  });
+
+  it('draws the History thumbnails and the form tiles with one shared photo rule and one icon-tile tint', () => {
+    expect(css).toMatch(
+      /\.wear-thumb-photo,\s*\.wear-pick-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: var\(--thumb-radius\);[^}]*object-fit: cover;[^}]*background: var\(--nav-hover\);/
+    );
+    expect(css).toMatch(/\.wear-icon-tile \{[^}]*background: var\(--accent-soft-bg\);[^}]*color: var\(--accent-soft-fg\);/);
+    // Neither places its own size, radius or fill again: each is written once in the whole file.
+    expect(css).not.toMatch(/\.wear-pick \.wear-icon-tile/);
+    expect(css.match(/aspect-ratio: 1;/g)).toHaveLength(1);
+    expect(css.match(/border-radius: var\(--thumb-radius\);/g)).toHaveLength(1);
   });
 });
 
