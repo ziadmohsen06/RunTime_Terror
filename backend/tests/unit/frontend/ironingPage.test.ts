@@ -233,3 +233,62 @@ describe('IroningLogic.describeError', () => {
     for (const status of [0, 400, 401, 403, 500]) expect(logic.refreshAfter(status)).toBe(false);
   });
 });
+
+// The empty queue is a real empty state: what happened, what to do next, and a heat guide.
+describe('IroningLogic empty state', () => {
+  const logic = loadLogic();
+
+  it('splits the empty message into a title and a body without changing the message', () => {
+    expect(logic.EMPTY_TITLE).toBe('Nothing to iron right now');
+    expect(logic.EMPTY_BODY).toBe('Clothes that need ironing appear here after a wash.');
+    expect(logic.EMPTY_MESSAGE).toBe(logic.EMPTY_TITLE + '. ' + logic.EMPTY_BODY);
+  });
+
+  it('has a heat guide with the three settings, using the same limits as heatLevel', () => {
+    const guide = plain(logic.heatGuide());
+    expect(guide.map((g: any) => g.label)).toEqual(['Low heat', 'Medium heat', 'High heat']);
+    expect(guide.map((g: any) => g.dots)).toEqual([1, 2, 3]);
+    expect(guide.map((g: any) => g.range)).toEqual(['Up to 110 °C', '111 to 150 °C', 'Above 150 °C']);
+    expect(logic.heatLevel(110)).toBe('Low heat');
+    expect(logic.heatLevel(111)).toBe('Medium heat');
+    expect(logic.heatLevel(150)).toBe('Medium heat');
+    expect(logic.heatLevel(151)).toBe('High heat');
+  });
+});
+
+describe('ironing page empty state layout', () => {
+  it('sends the person to the Laundry page and draws the panel with its own styles', () => {
+    expect(read('ironing.js')).toContain("'laundry.html'");
+    expect(read('ironing.css')).toContain('.empty-panel');
+    expect(read('ironing.js')).toContain('heatGuide');
+  });
+
+  it('builds the panel and the illustration with the DOM, and keeps the spinner for loading', () => {
+    const js = read('ironing.js');
+    expect(js).toContain('createElementNS');
+    expect(js).toMatch(/function emptyPanel\(\)/);
+    expect(js).toMatch(/kind === 'empty'/);
+    expect(js).toContain("'spinner'");
+    expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
+  });
+
+  it('styles the panel, the soft circle, the guide, the dots and a one-column guide on phones', () => {
+    const css = read('ironing.css');
+    for (const selector of ['.empty-panel', '.empty-art', '.heat-guide', '.heat-guide-item', '.heat-dots', '.heat-dots span.is-on']) {
+      expect(css).toContain(selector);
+    }
+    expect(css).toMatch(/@media \(max-width: 720px\) \{[^@]*\.heat-guide \{ grid-template-columns: 1fr;/);
+  });
+
+  // Only the empty state was taken from the draft: the queue is still a grid of cards.
+  it('keeps the queue a grid of cards, with no heat groups, rows, photos or iron tip', () => {
+    const html = read('ironing.html');
+    const js = read('ironing.js');
+    const logicSource = read('ironing-logic.js');
+    expect(html).toContain('class="card-grid queue-grid"');
+    expect(html).not.toContain('iron-tip');
+    expect(js + logicSource).not.toMatch(/groupByHeat|heat-group|iron-row|photoUrl|ItemPhoto/);
+    expect(read('ironing.css')).not.toMatch(/\.iron-row|\.heat-group|\.heat-head|\.iron-tip/);
+    expect(js).toContain("'card iron-card'");
+  });
+});

@@ -44,18 +44,29 @@ describe('wear-log.html', () => {
     for (const id of ['logForm', 'modeChips', 'itemsPanel', 'dateChips', 'pickedDate', 'categoryChips', 'itemPicker']) {
       expect(html).toContain(`id="${id}"`);
     }
-    for (const id of ['summaryDate', 'summaryStatus', 'summaryList', 'outfitPanel', 'wornOn', 'outfitChoice', 'logButton']) {
+    for (const id of ['selectionBar', 'barDate', 'barChips', 'barActions', 'summaryStatus', 'outfitPanel', 'wornOn', 'outfitChoice', 'logButton']) {
       expect(html).toContain(`id="${id}"`);
     }
   });
 
-  // US-W14: the picker is on the left and the live outfit on the right, in that source order, so
-  // the summary falls below the grid on narrow screens.
-  it('puts the picker pane before the summary pane, with the log button in the summary', () => {
+  // US-W14: the tiles use the full width; the bar with what is picked comes after them, and holds the log button.
+  it('puts the bar after the grid, hidden to start with, with the log button inside it', () => {
     const items = html.slice(html.indexOf('id="itemsPanel"'), html.indexOf('id="outfitPanel"'));
-    expect(items.indexOf('class="wear-picker"')).toBeGreaterThan(-1);
-    expect(items.indexOf('class="wear-picker"')).toBeLessThan(items.indexOf('class="wear-summary"'));
-    expect(items.indexOf('id="logButton"')).toBeGreaterThan(items.indexOf('id="summaryList"'));
+    expect(items.indexOf('id="itemPicker"')).toBeGreaterThan(-1);
+    expect(items.indexOf('id="selectionBar"')).toBeGreaterThan(items.indexOf('id="itemPicker"'));
+    expect(items).toMatch(/<div class="wear-bar" id="selectionBar" hidden>/);
+    expect(items.indexOf('id="logButton"')).toBeGreaterThan(items.indexOf('id="barChips"'));
+  });
+
+  it('has no right-hand panel any more', () => {
+    expect(html).not.toMatch(/wear-panes|wear-summary|id="summaryList"|id="summaryDate"/);
+  });
+
+  // The bar's text is read out politely; it sits outside the bar, so it still speaks while the bar is hidden.
+  it('announces what is picked in a polite live region, kept out of sight', () => {
+    expect(html).toMatch(/<p class="wear-sr" id="summaryStatus" role="status" aria-live="polite"><\/p>/);
+    const items = html.slice(html.indexOf('id="itemsPanel"'), html.indexOf('id="outfitPanel"'));
+    expect(items).not.toContain('leave empty for today');
   });
 
   it('reveals the date input only for "Pick date": it starts hidden and has a name', () => {
@@ -108,7 +119,7 @@ describe('design tokens', () => {
 
   // US-W2: in "Saved outfit" mode the item picker is hidden; its display: grid must not undo that.
   it('wear-log.css keeps the hidden item picker hidden', () => {
-    expect(read('wear-log.css')).toMatch(/\.wear-panes\[hidden\][^{]*\{\s*display:\s*none/);
+    expect(read('wear-log.css')).toMatch(/#itemsPanel\[hidden\][^{]*\{\s*display:\s*none/);
   });
 
   // Item names come from users, so the page never injects HTML.
@@ -286,12 +297,32 @@ describe('WearLogLogic selection and summary', () => {
     ]);
   });
 
+  // The bar slides in with the first pick and away with the last one.
   it.each([
-    [0, "Pick items to build today's outfit."],
-    [1, '1 item selected'],
-    [3, '3 items selected'],
-  ])('with %i picked, says "%s"', (count, text) => {
-    expect(logic.summaryText(count)).toBe(text);
+    [0, false],
+    [1, true],
+    [5, true],
+  ])('with %i picked, the bar is visible: %s', (count, visible) => {
+    expect(logic.barVisible(count)).toBe(visible);
+  });
+
+  it.each([
+    [0, 'today', '', ''],
+    [1, 'today', '', '1 item selected for today'],
+    [3, 'today', '', '3 items selected for today'],
+    [2, 'yesterday', '', '2 items selected for yesterday'],
+    [2, 'pick', '2026-11-20', '2 items selected for Fri 20 Nov'],
+    [2, 'pick', '2025-12-04', '2 items selected for Thu 4 Dec 2025'],
+    [2, 'pick', '', '2 items selected'],
+  ])('with %i picked on %s %s, announces "%s"', (count, choice, picked, text) => {
+    expect(logic.selectionAnnouncement(count, choice, picked, '2026-12-04')).toBe(text);
+  });
+
+  it('writes the date in words for the bar, and the button follows the count', () => {
+    expect(logic.dateHeading('today', '', '2026-12-06')).toBe('Today, Sun 6 Dec');
+    expect(logic.dateHeading('yesterday', '', '2026-12-06')).toBe('Yesterday, Sat 5 Dec');
+    const label = (count: number) => logic.submitLabel({ mode: 'items', itemIds: Array.from({ length: count }, (_, i) => i), outfitId: '' });
+    expect([0, 1, 2, 3].map(label)).toEqual(['Log what I wore', 'Log 1 item', 'Log 2 items', 'Log 3 items']);
   });
 });
 
@@ -299,12 +330,20 @@ describe('Pick items layout (page wiring)', () => {
   const js = read('wear-log.js');
   const css = read('wear-log.css');
   const html = read('wear-log.html');
+  const rule = (selector: string) => {
+    const found = new RegExp(selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}').exec(css);
+    expect(found).not.toBeNull();
+    return found![1];
+  };
 
   it('wires the pure helpers', () => {
     for (const call of ['L.dateValue(', 'L.dateHeading(', 'L.categoryFilters(', 'L.filterByCategory(']) {
       expect(js).toContain(call);
     }
-    for (const call of ['L.toggleSelection(', 'L.removeSelection(', 'L.keepSelection(', 'L.summaryItems(', 'L.summaryText(']) {
+    for (const call of ['L.toggleSelection(', 'L.removeSelection(', 'L.keepSelection(', 'L.summaryItems(']) {
+      expect(js).toContain(call);
+    }
+    for (const call of ['L.barVisible(', 'L.selectionAnnouncement(']) {
       expect(js).toContain(call);
     }
   });
@@ -315,7 +354,7 @@ describe('Pick items layout (page wiring)', () => {
     expect(js).toMatch(/\.type = 'button';/);
     expect(js).toContain("setAttribute('role', 'checkbox')");
     expect(js).toContain("setAttribute('aria-checked', ");
-    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \{[^}]*var\(--accent\)/);
+    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-photo \{[^}]*var\(--accent\)/);
     expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-check \{/);
   });
 
@@ -331,26 +370,95 @@ describe('Pick items layout (page wiring)', () => {
     expect(js).toMatch(/el\.logButton\.disabled = view\.busy \|\|/);
   });
 
-  it('announces the summary, and no longer says the date box is optional on the Pick items tab', () => {
-    expect(html).toMatch(/id="summaryStatus"[^>]*role="status"/);
-    const items = html.slice(html.indexOf('id="itemsPanel"'), html.indexOf('id="outfitPanel"'));
-    expect(items).not.toContain('leave empty for today');
+  it('has no code or styles left for the right-hand panel', () => {
+    expect(js + css).not.toMatch(/wear-panes|wear-summary|wear-selected|summaryList|summaryDate|summaryText/);
   });
 
-  it('has two panes of about 62% and 38%, one column below 900px', () => {
-    expect(css).toMatch(/\.wear-panes \{[^}]*grid-template-columns: minmax\(0, 62fr\) minmax\(0, 38fr\);/);
-    expect(css).toMatch(/@media \(max-width: 899px\) \{\s*\.wear-panes \{ grid-template-columns: minmax\(0, 1fr\); \}/);
+  // The grid uses the whole panel: 6 per row on wide screens, 4 on tablets, 3 on phones.
+  // Columns share the leftover width, so every row ends flush with the panel; 3 per row on phones.
+  it('fills the width: auto-fill columns of at least --thumb-size, 12px apart in a row and 14px between rows', () => {
+    const grid = rule('.wear-pick-grid');
+    expect(grid).toMatch(/display: grid;/);
+    expect(grid).toMatch(/grid-template-columns: repeat\(auto-fill, minmax\(var\(--thumb-size\), 1fr\)\);/);
+    expect(grid).toMatch(/gap: 14px 12px;/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(3, minmax\(0, 1fr\)\); \}/);
+    expect(css).not.toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-pick-grid/);
+    expect(grid).not.toMatch(/max-height|overflow|margin|min-height/);
   });
 
-  // A button centres its content, which would push the photos of short tiles down in a tall row.
-  it('keeps every photo at the top of its tile', () => {
-    expect(css).toMatch(/\.wear-pick \{[^}]*display: flex;\s*flex-direction: column;\s*justify-content: flex-start;/);
+  it('keeps the vertical space tight: no minimum height, and the bar follows the grid directly', () => {
+    expect(css).not.toMatch(/min-height/);
+    expect(rule('.wear-bar')).toMatch(/margin-top: 14px;/);
+    expect(rule('.wear-toolbar')).toMatch(/margin-bottom: 14px;/);
   });
 
-  it('shows 3 tiles per row (2 on phones), with square cropped photos', () => {
-    expect(css).toMatch(/\.wear-pick-grid \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-    expect(css).toMatch(/\.wear-pick-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
+  it('keeps the photo of a tile at the top of the tile and square, like the History thumbnails', () => {
+    expect(rule('.wear-pick')).toMatch(/display: flex;\s*flex-direction: column;\s*justify-content: flex-start;/);
+    expect(css).toMatch(/\.wear-thumb-photo,\s*\.wear-pick-photo \{[^}]*width: 100%;[^}]*aspect-ratio: 1;/);
+  });
+
+  it('draws no card around a tile, and no movement on hover', () => {
+    const tile = rule('.wear-pick');
+    expect(tile).toMatch(/padding: 0;/);
+    expect(tile).toMatch(/border: 0;/);
+    expect(tile).toMatch(/background: transparent;/);
+    expect(tile).not.toMatch(/border-radius|box-shadow|transform/);
+    expect(css).not.toMatch(/\.wear-pick:hover \{[^}]*transform/);
+  });
+
+  it('writes the name in 14px/600 on one line, and "category · color" in 12px muted, under the photo', () => {
+    expect(rule('.wear-pick-name')).toMatch(/white-space: nowrap;[^}]*text-overflow: ellipsis;[^}]*font-size: 14px;[^}]*font-weight: 600;/);
+    expect(rule('.wear-pick-meta')).toMatch(/font-size: 12px;[^}]*color: var\(--muted\);/);
+    expect(js).toMatch(/tile\.title = item\.name;/);
+  });
+
+  it('marks the picked photo with a 2px accent outline, dims it on hover and rings it for the keyboard', () => {
+    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-photo \{[^}]*0 0 0 2px var\(--accent\)/);
+    expect(css).toMatch(/\.wear-pick:hover \.wear-pick-photo \{[^}]*opacity: 0\.\d+;/);
+    expect(css).toMatch(/\.wear-pick:focus-visible \.wear-pick-photo \{[^}]*outline: 3px solid var\(--accent\);/);
+    expect(rule('.wear-pick-check')).toMatch(/top: 6px;[^}]*right: 6px;[^}]*border-radius: 50%;/);
+  });
+
+  it('uses the History icon tile for items with no photo or a broken one', () => {
+    expect(js).toMatch(/ItemPhoto\.tile\(item\.category, className \+ ' wear-icon-tile'\)/);
+    expect(js).toMatch(/photoNode\(item, 'wear-pick-photo'\)/);
+    expect(js).toMatch(/photoNode\(item, 'wear-thumb-photo'\)/);
+  });
+
+  // ---------- The bar ----------
+  it('has a bar that is sticky at the bottom, with the date, the chips and the button in a row', () => {
+    const bar = rule('.wear-bar');
+    expect(bar).toMatch(/position: sticky;/);
+    expect(bar).toMatch(/bottom: 16px;/);
+    expect(bar).toMatch(/display: flex;/);
+    expect(bar).toMatch(/background: var\(--surface\);/);
+    expect(rule('.wear-bar-date')).toMatch(/flex: none;/);
+    expect(rule('.wear-chips')).toMatch(/flex: 1 1 auto;[^}]*min-width: 0;[^}]*overflow-x: auto;/);
+    expect(rule('.wear-bar-actions')).toMatch(/flex: none;/);
+  });
+
+  it('slides up and fades in over 160ms with transform and opacity only, and respects reduced motion', () => {
+    expect(rule('.wear-bar')).toMatch(/transform: translateY\(16px\);[^}]*opacity: 0;/);
+    expect(rule('.wear-bar')).toMatch(/transition: transform 160ms ease-out, opacity 160ms ease-out;/);
+    expect(rule('.wear-bar.is-visible')).toMatch(/transform: none;[^}]*opacity: 1;/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.wear-bar \{ transition: none; \}/);
+    expect(js).toContain("matchMedia('(prefers-reduced-motion: reduce)')");
+    expect(js).toContain("classList.toggle('is-visible'");
+    expect(js).toContain('transitionend');
+  });
+
+  it('shows or hides the bar by the number picked, and leaves no empty box', () => {
+    expect(js).toMatch(/L\.barVisible\(picked\.length\)/);
+    expect(css).toMatch(/\.wear-bar\[hidden\][^{]*\{ display: none; \}/);
+  });
+
+  it('is full width on phones with room for the safe area, and the button never leaves the bar', () => {
+    expect(css).toMatch(/@media \(max-width: 720px\) \{[^@]*\.wear-bar \{[^}]*flex-wrap: wrap;[^}]*env\(safe-area-inset-bottom\)/);
+    expect(css).toMatch(/\.wear-bar \.btn \{[^}]*white-space: nowrap;/);
+  });
+
+  it('puts the log button in the bar for items and under the outfit fields for a saved outfit', () => {
+    expect(js).toMatch(/\(mode === 'outfit' \? el\.outfitPanel : el\.barActions\)\.appendChild\(el\.logButton\);/);
   });
 });
 
@@ -488,13 +596,26 @@ describe('wear history photo blocks (page wiring)', () => {
     expect(day).not.toMatch(/border-radius|box-shadow|background|border: /);
   });
 
-  it('shows square cropped thumbnails of at most 140px: up to 4 in a row, 3 on tablets, 2 on phones', () => {
-    expect(css).toMatch(/\.wear-thumbs \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 140px\)\);/);
+  // The size, radius and fill of a thumbnail are defined once and shared with the tiles of the log form.
+  it('sizes the thumbnails from the shared --thumb-size: up to 4 in a row, 3 on tablets, 2 on phones', () => {
+    expect(css).toMatch(/:root \{[^}]*--thumb-size: 140px;[^}]*--thumb-radius: 8px;/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*:root \{ --thumb-size: 96px; \}/);
+    expect(css).toMatch(/\.wear-thumbs \{[^}]*grid-template-columns: repeat\(4, minmax\(0, var\(--thumb-size\)\)\);/);
     expect(css).toMatch(/\.wear-thumbs \{[^}]*justify-content: start;/);
-    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(3, minmax\(0, 140px\)\); \}/);
-    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(2, minmax\(0, 140px\)\); \}/);
-    expect(css).toMatch(/\.wear-thumb-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
-    expect(css).toMatch(/\.wear-thumb-name \{[^}]*text-align: center;[^}]*white-space: nowrap;[^}]*text-overflow: ellipsis;/);
+    expect(css).toMatch(/@media \(max-width: 1024px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(3, minmax\(0, var\(--thumb-size\)\)\); \}/);
+    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-thumbs \{ grid-template-columns: repeat\(2, minmax\(0, var\(--thumb-size\)\)\); \}/);
+    expect(css).not.toMatch(/minmax\(0, 1[0-9][0-9]px\)/);
+  });
+
+  it('draws the History thumbnails and the form tiles with one shared photo rule and one icon-tile tint', () => {
+    expect(css).toMatch(
+      /\.wear-thumb-photo,\s*\.wear-pick-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: var\(--thumb-radius\);[^}]*object-fit: cover;[^}]*background: var\(--nav-hover\);/
+    );
+    expect(css).toMatch(/\.wear-icon-tile \{[^}]*background: var\(--accent-soft-bg\);[^}]*color: var\(--accent-soft-fg\);/);
+    // Neither places its own size, radius or fill again: each is written once in the whole file.
+    expect(css).not.toMatch(/\.wear-pick \.wear-icon-tile/);
+    expect(css.match(/aspect-ratio: 1;/g)).toHaveLength(1);
+    expect(css.match(/border-radius: var\(--thumb-radius\);/g)).toHaveLength(1);
   });
 });
 

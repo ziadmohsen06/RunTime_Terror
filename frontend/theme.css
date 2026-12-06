@@ -81,6 +81,8 @@ h1, h2, h3 {
   line-height: 1.2;
 }
 h1 { font-size: 28px; font-weight: 700; }
+/* No intro sentence sits under a page title, so one rule sets how far the content starts below it. */
+.main > h1:first-of-type { margin-bottom: 20px; }
 h2 { font-size: 20px; }
 h3 { font-size: 16px; }
 
@@ -736,7 +738,7 @@ th { font-size: 13px; font-weight: 600; color: var(--muted); }
 /* A link that looks like a button. */
 a.btn { text-decoration: none; }
 
-/* ---------- Page header row: title and intro on the left, page actions on the right ---------- */
+/* ---------- Page header row: the title on the left, page actions on the right ---------- */
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -746,7 +748,7 @@ a.btn { text-decoration: none; }
   margin-bottom: 20px;
   padding-right: 52px; /* keeps the actions clear of the profile icon in the top-right corner */
 }
-.page-head h1 { margin-bottom: 4px; }
+.page-head h1 { margin-bottom: 0; }
 .page-head p { margin: 0; }
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
