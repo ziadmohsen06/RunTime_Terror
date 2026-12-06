@@ -347,10 +347,19 @@ describe('Pick items layout (page wiring)', () => {
     expect(css).toMatch(/\.wear-pick \{[^}]*display: flex;\s*flex-direction: column;\s*justify-content: flex-start;/);
   });
 
-  it('shows 3 tiles per row (2 on phones), with square cropped photos', () => {
-    expect(css).toMatch(/\.wear-pick-grid \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    expect(css).toMatch(/@media \(max-width: 720px\) \{\s*\.wear-pick-grid \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
+  // The tiles are as big as the history thumbnails: 140px squares, as many per row as fit.
+  it('shows tiles of 140px like the history, left-aligned, with square cropped photos', () => {
+    expect(css).toMatch(/\.wear-pick-grid \{[^}]*grid-template-columns: repeat\(auto-fill, minmax\(0, 140px\)\);[^}]*justify-content: start;/);
+    expect(css).not.toMatch(/\.wear-pick-grid \{ grid-template-columns: repeat\(2/);
     expect(css).toMatch(/\.wear-pick-photo \{[^}]*aspect-ratio: 1;[^}]*border-radius: 8px;[^}]*object-fit: cover;/);
+  });
+
+  it('draws no card around a tile: the picked photo gets the accent outline instead', () => {
+    const tile = /\.wear-pick \{([^}]*)\}/.exec(css)![1];
+    expect(tile).toMatch(/padding: 0;/);
+    expect(tile).toMatch(/border: 0;/);
+    expect(tile).not.toMatch(/border-radius|background: var\(--surface\)/);
+    expect(css).toMatch(/\.wear-pick\[aria-checked="true"\] \.wear-pick-photo \{[^}]*var\(--accent\)/);
   });
 });
 
