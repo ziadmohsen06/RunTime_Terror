@@ -18,40 +18,90 @@
   margin: 0;
 }
 
-/* The queue is a grid of cards, one per item waiting to be ironed. */
-.queue-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.iron-tip { margin: 8px 0 0; font-size: 14px; color: var(--accent-soft-fg); }
 
-.iron-card {
+/* The queue is a stack of heat groups: low first, because the iron heats up as you work. Each group
+   is one surface; its items are rows separated by hairlines, not separate cards. */
+.queue { display: flex; flex-direction: column; gap: 18px; }
+
+.heat-group { margin: 0; padding: 0; overflow: hidden; }
+.heat-head {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 0;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--border);
 }
-.iron-card.is-leaving {
+.heat-head h3 { margin: 0; font-size: 18px; }
+.heat-range {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.heat-count { margin-left: auto; color: var(--muted); font-size: 14px; }
+
+/* One dot per heat step, like the dots on an iron's dial: filled up to this group's setting. */
+.heat-dots { display: inline-flex; gap: 5px; }
+.heat-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+.heat-dots span.is-on { background: var(--accent); }
+
+.iron-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 18px;
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+}
+.iron-row:last-child { border-bottom: 0; }
+.iron-row.is-leaving {
   opacity: 0;
-  transform: scale(0.98);
+  transform: translateX(8px);
   transition: opacity 140ms ease-out, transform 140ms ease-out;
 }
 
-.iron-card-head {
+.iron-thumb {
+  width: 64px;
+  height: 64px;
+  align-self: start;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  justify-content: center;
 }
-.iron-card-head h3 { margin: 0; overflow-wrap: anywhere; }
+.iron-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iron-thumb svg {
+  width: 44%;
+  height: 44%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
+.iron-body { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.iron-name { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.iron-name h4 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
 .iron-details { margin: 0; color: var(--muted); font-size: 14px; }
 
-.iron-heat { display: flex; align-items: baseline; gap: 8px; }
 .iron-temp {
   font-family: var(--font-heading);
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.iron-level { color: var(--muted); font-size: 13px; font-weight: 500; }
 
 .iron-notes {
   display: flex;
@@ -70,8 +120,14 @@
   font-weight: 500;
 }
 
-.iron-card .btn { width: 100%; margin-top: auto; }
-
 @media (max-width: 720px) {
-  .queue-grid { grid-template-columns: 1fr; }
+  .heat-head { padding: 14px 16px; flex-wrap: wrap; gap: 8px 12px; }
+  .iron-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+    padding: 14px 16px;
+    row-gap: 10px;
+  }
+  .iron-thumb { width: 56px; height: 56px; }
+  .iron-temp { grid-column: 1; grid-row: 2; font-size: 22px; align-self: center; }
+  .iron-row .btn { grid-column: 2; grid-row: 2; justify-self: end; }
 }

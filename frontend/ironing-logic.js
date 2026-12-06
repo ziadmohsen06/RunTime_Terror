@@ -25,10 +25,50 @@
       id: item.id,
       name: item.name,
       details: [item.category, item.color, item.fabric].join(', '),
+      category: item.category,
+      photoUrl: item.photoUrl,
       temperature: temperatureLabel(task.temperature),
       heat: heatLevel(task.temperature),
       notes: task.notes.length > 0 ? task.notes.slice() : [NO_NOTES],
     };
+  }
+
+  // The iron heats up as you work, so the queue is grouped low, medium, high and each group is
+  // listed in that order. The levels are the same ones heatLevel uses.
+  const HEAT_GROUPS = [
+    { level: 'low', label: 'Low heat', dots: 1 },
+    { level: 'medium', label: 'Medium heat', dots: 2 },
+    { level: 'high', label: 'High heat', dots: 3 },
+  ];
+
+  function itemCount(count) {
+    return count + (count === 1 ? ' item' : ' items');
+  }
+
+  function temperatureRange(low, high) {
+    return low === high ? temperatureLabel(low) : low + ' to ' + temperatureLabel(high);
+  }
+
+  // Returns the groups that have items, each with the task views sorted cooler first, then by name.
+  function groupByHeat(tasks) {
+    const groups = [];
+    for (const group of HEAT_GROUPS) {
+      const members = tasks
+        .filter((task) => heatLevel(task.temperature) === group.label)
+        .sort((a, b) => a.temperature - b.temperature || a.item.name.localeCompare(b.item.name));
+      if (members.length === 0) continue;
+      const temperatures = members.map((task) => task.temperature);
+      groups.push({
+        level: group.level,
+        label: group.label,
+        dots: group.dots,
+        range: temperatureRange(Math.min(...temperatures), Math.max(...temperatures)),
+        count: members.length,
+        countLabel: itemCount(members.length),
+        tasks: members.map(describeTask),
+      });
+    }
+    return groups;
   }
 
   function queueSummary(count) {
@@ -78,6 +118,7 @@
     heatLevel,
     temperatureLabel,
     describeTask,
+    groupByHeat,
     queueSummary,
     ironedMessage,
     describeError,

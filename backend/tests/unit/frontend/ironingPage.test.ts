@@ -122,6 +122,8 @@ describe('IroningLogic.describeTask', () => {
       id: 3,
       name: 'Linen Shirt',
       details: 'top, white, linen',
+      category: 'top', // for the icon shown when the item has no photo
+      photoUrl: undefined, // JSON drops undefined, so this key is absent in the plain copy
       temperature: '230 °C',
       heat: 'High heat',
       notes: ['Use steam'],
@@ -231,5 +233,83 @@ describe('IroningLogic.describeError', () => {
     expect(logic.refreshAfter(404)).toBe(true);
     expect(logic.refreshAfter(409)).toBe(true);
     for (const status of [0, 400, 401, 403, 500]) expect(logic.refreshAfter(status)).toBe(false);
+  });
+});
+
+// Draft: the queue is grouped by iron setting, lowest heat first (the iron heats up as you go).
+describe('IroningLogic.groupByHeat', () => {
+  const logic = loadLogic();
+  const task = (id: number, name: string, temperature: number, notes: string[] = []) => ({
+    item: { id, name, category: 'tops', color: 'white', fabric: 'cotton', status: 'ironing' },
+    temperature,
+    notes,
+  });
+
+  it('returns no groups for an empty queue', () => {
+    expect(plain(logic.groupByHeat([]))).toEqual([]);
+  });
+
+  it('orders the groups low, medium, high and leaves out the empty ones', () => {
+    const groups = logic.groupByHeat([task(1, 'Jeans', 200), task(2, 'Silk', 110), task(3, 'Shirt', 150)]);
+    expect(groups.map((g: any) => g.level)).toEqual(['low', 'medium', 'high']);
+    const onlyHigh = logic.groupByHeat([task(1, 'Jeans', 200)]);
+    expect(onlyHigh.map((g: any) => g.level)).toEqual(['high']);
+  });
+
+  it('gives each group a label, a dot count, a temperature range and its tasks as views', () => {
+    const [low] = logic.groupByHeat([task(1, 'Silk', 110), task(2, 'Scarf', 100)]);
+    expect(low.label).toBe('Low heat');
+    expect(low.dots).toBe(1);
+    expect(low.range).toBe('100 to 110 °C');
+    expect(low.tasks.map((t: any) => t.name)).toEqual(['Scarf', 'Silk']); // cooler first, then by name
+  });
+
+  it('shows one temperature when every item in a group has the same one', () => {
+    const [medium] = logic.groupByHeat([task(1, 'Shirt', 150), task(2, 'Polo', 150)]);
+    expect(medium.range).toBe('150 °C');
+    expect(medium.dots).toBe(2);
+  });
+
+  it('uses the same heat levels as heatLevel and counts the items', () => {
+    const [high] = logic.groupByHeat([task(1, 'Jeans', 200)]);
+    expect(high.label).toBe(logic.heatLevel(200));
+    expect(high.dots).toBe(3);
+    expect(high.count).toBe(1);
+    expect(high.countLabel).toBe('1 item');
+  });
+
+  it('does not change the tasks it is given', () => {
+    const tasks = [task(1, 'Jeans', 200), task(2, 'Silk', 110)];
+    const before = JSON.stringify(tasks);
+    logic.groupByHeat(tasks);
+    expect(JSON.stringify(tasks)).toBe(before);
+  });
+
+  it('keeps each item\'s photo link for the page', () => {
+    const withPhoto = { ...task(1, 'Silk', 110), item: { ...task(1, 'Silk', 110).item, photoUrl: 'https://x.test/a.png' } };
+    const [low] = logic.groupByHeat([withPhoto]);
+    expect(low.tasks[0].photoUrl).toBe('https://x.test/a.png');
+    expect(low.tasks[0].category).toBe('tops');
+  });
+});
+
+describe('ironing page draft layout', () => {
+  it('loads the photo helpers before the page script', () => {
+    const html = read('ironing.html');
+    const at = (s: string) => html.indexOf(s);
+    expect(at('items-logic.js')).toBeGreaterThan(-1);
+    expect(at('item-photo.js')).toBeGreaterThan(at('items-logic.js'));
+    expect(at('item-photo.js')).toBeLessThan(at('ironing.js"'));
+  });
+
+  it('draws the heat dots and the grouped rows with their own styles', () => {
+    const css = read('ironing.css');
+    for (const selector of ['.heat-group', '.heat-dots', '.iron-row']) expect(css).toContain(selector);
+  });
+
+  it('puts every item name and photo into the page through the DOM, never as HTML', () => {
+    const js = read('ironing.js');
+    expect(js).toContain('ItemPhoto');
+    expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
 });

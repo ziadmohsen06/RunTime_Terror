@@ -59,29 +59,57 @@
   }
 
   // ---------- Queue ----------
-  function taskCard(task) {
-    const view = logic.describeTask(task);
-    const card = element('article', '', 'card iron-card');
+  // The item's photo, or the icon tile when there is none or it is broken.
+  function thumb(view) {
+    const box = element('div', '', 'iron-thumb');
+    const useTile = () => box.replaceChildren(window.ItemPhoto.tile(view.category, 'iron-tile'));
+    const picture = window.ItemPhoto.image({
+      url: view.photoUrl,
+      alt: view.name,
+      lazy: true,
+      onBroken: useTile,
+    });
+    if (picture) box.append(picture);
+    else useTile();
+    return box;
+  }
 
-    const head = element('div', '', 'iron-card-head');
-    head.append(element('h3', view.name), Shell.statusChip(task.item.status));
+  function taskRow(view, status) {
+    const row = element('article', '', 'iron-row');
 
-    const heat = element('div', '', 'iron-heat');
-    heat.append(element('span', view.temperature, 'iron-temp'), element('span', view.heat, 'iron-level'));
-
+    const body = element('div', '', 'iron-body');
+    const name = element('div', '', 'iron-name');
+    name.append(element('h4', view.name), Shell.statusChip(status));
     const notes = element('ul', '', 'iron-notes');
     for (const note of view.notes) notes.append(element('li', note, 'iron-note'));
+    body.append(name, element('p', view.details, 'iron-details'), notes);
 
     const button = element('button', 'Mark as ironed', 'btn');
     button.type = 'button';
-    button.addEventListener('click', () => markIroned(view, card, button));
+    button.addEventListener('click', () => markIroned(view, row, button));
 
-    card.append(head, element('p', view.details, 'iron-details'), heat, notes, button);
-    return card;
+    row.append(thumb(view), body, element('span', view.temperature, 'iron-temp'), button);
+    return row;
+  }
+
+  function heatGroup(group, statusById) {
+    const section = element('section', '', 'card static heat-group');
+    section.setAttribute('aria-label', group.label);
+
+    const dots = element('span', '', 'heat-dots');
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 1; i <= 3; i++) dots.append(element('span', '', i <= group.dots ? 'is-on' : ''));
+
+    const head = element('div', '', 'heat-head');
+    head.append(dots, element('h3', group.label), element('p', group.range, 'heat-range'), element('span', group.countLabel, 'heat-count'));
+
+    section.append(head, ...group.tasks.map((view) => taskRow(view, statusById.get(view.id))));
+    return section;
   }
 
   function render(tasks) {
-    queue.replaceChildren(...tasks.map(taskCard));
+    const statusById = new Map(tasks.map((task) => [task.item.id, task.item.status]));
+    queue.replaceChildren(...logic.groupByHeat(tasks).map((group) => heatGroup(group, statusById)));
     count.textContent = String(tasks.length);
     count.setAttribute('aria-label', logic.queueSummary(tasks.length));
     setState(tasks.length === 0 ? 'empty' : null, logic.EMPTY_MESSAGE);
@@ -105,14 +133,14 @@
     }
   }
 
-  async function markIroned(view, card, button) {
+  async function markIroned(view, row, button) {
     button.disabled = true;
     button.textContent = 'Marking...';
     showNotice('');
     try {
       await call(`/ironing/items/${view.id}/ironed`, { method: 'POST' });
       Shell.toast(logic.ironedMessage(view.name), 'success');
-      card.classList.add('is-leaving');
+      row.classList.add('is-leaving');
       await new Promise((resolve) => setTimeout(resolve, 160));
       await loadQueue();
     } catch (error) {
