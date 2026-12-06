@@ -361,13 +361,16 @@ describe('Pick items layout (page wiring)', () => {
     expect(/\.wear-pick-grid \{([^}]*)\}/.exec(css)![1]).not.toMatch(/max-height|overflow/);
   });
 
-  // The summary fills the height of the pane beside it, with the log button at its bottom,
-  // so there is no empty column under the box.
-  it('stretches the summary box to the height of the picker, with the log button at the bottom', () => {
-    expect(/\.wear-panes \{([^}]*)\}/.exec(css)![1]).toMatch(/align-items: stretch;/);
+  // The summary box is only as tall as what it holds: it grows with the picked items and is never stretched.
+  it('keeps the summary box as tall as its content, not stretched to the picker', () => {
+    expect(/\.wear-panes \{([^}]*)\}/.exec(css)![1]).toMatch(/align-items: start;/);
     const summary = /\.wear-summary \{([^}]*)\}/.exec(css)![1];
-    expect(summary).toMatch(/display: flex;\s*flex-direction: column;/);
-    expect(css).toMatch(/\.wear-selected \{[^}]*flex: 1 1 auto;/);
+    expect(summary).not.toMatch(/\bheight\b|flex-direction|display: flex/);
+    expect(css).not.toMatch(/\.wear-selected \{[^}]*flex:/);
+  });
+
+  it('leaves a little room between the tiles', () => {
+    expect(css).toMatch(/\.wear-pick-grid \{[^}]*gap: 16px;/);
   });
 
   it('draws no card around a tile: the picked photo gets the accent outline instead', () => {
