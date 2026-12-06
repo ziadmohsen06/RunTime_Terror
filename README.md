@@ -43,13 +43,15 @@ npm run test:coverage
 The frontend is plain HTML, CSS and JavaScript in `frontend/`. Express serves it from the same
 server as the API, so one command runs everything and open http://localhost:3000.
 
+Each page starts with its title and goes straight to the content: there is no intro sentence under the title.
+
 | Page | Module | What it does |
 | --- | --- | --- |
 | `login.html` | Accounts | Log in, create an account, log out. Sends you back to the page you asked for. |
 | `items.html` | Closet items | Add items, filter by category, color, season and status. |
 | `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
-| `ironing.html` | Ironing | The ironing queue with temperature and care notes. |
+| `ironing.html` | Ironing | The ironing queue with temperature and care notes. When it is empty, a panel explains why, links to Laundry and shows the heat guide. |
 | `wear-log.html` | Wear log | Pick what you wore from photos (or a saved outfit), see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
 | `recurring.html` | Recurring tasks | Add a weekly task; tabs for this week, reminders (with the unread count) and your weekly tasks. |
 
@@ -84,7 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 68 suites and 1,245 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 69 suites and 1,272 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -244,7 +246,8 @@ temperature, so that I can iron them without damaging them.
 ### Page
 
 `/ironing.html` lists the queue with each item's iron temperature, the care notes (for example
-"Use steam") and a **Mark as ironed** button. Every page links to it.
+"Use steam") and a **Mark as ironed** button. Every page links to it. With nothing waiting, it
+shows a panel with a **Go to Laundry** link and a guide to the three heat settings.
 
 ### API
 
