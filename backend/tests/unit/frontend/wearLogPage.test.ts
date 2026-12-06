@@ -361,6 +361,15 @@ describe('Pick items layout (page wiring)', () => {
     expect(/\.wear-pick-grid \{([^}]*)\}/.exec(css)![1]).not.toMatch(/max-height|overflow/);
   });
 
+  // The summary fills the height of the pane beside it, with the log button at its bottom,
+  // so there is no empty column under the box.
+  it('stretches the summary box to the height of the picker, with the log button at the bottom', () => {
+    expect(/\.wear-panes \{([^}]*)\}/.exec(css)![1]).toMatch(/align-items: stretch;/);
+    const summary = /\.wear-summary \{([^}]*)\}/.exec(css)![1];
+    expect(summary).toMatch(/display: flex;\s*flex-direction: column;/);
+    expect(css).toMatch(/\.wear-selected \{[^}]*flex: 1 1 auto;/);
+  });
+
   it('draws no card around a tile: the picked photo gets the accent outline instead', () => {
     const tile = /\.wear-pick \{([^}]*)\}/.exec(css)![1];
     expect(tile).toMatch(/padding: 0;/);
