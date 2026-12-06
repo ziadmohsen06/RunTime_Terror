@@ -4,14 +4,27 @@
 // (FabricCare wrapped by the SteamDecorator and LowHeatDecorator); these rules only decide how
 // they are shown and what to tell the person when something goes wrong.
 (function () {
-  const EMPTY_MESSAGE = 'Nothing to iron right now. Clothes that need ironing appear here after a wash.';
+  const EMPTY_TITLE = 'Nothing to iron right now';
+  const EMPTY_BODY = 'Clothes that need ironing appear here after a wash.';
+  const EMPTY_MESSAGE = EMPTY_TITLE + '. ' + EMPTY_BODY;
   const NO_NOTES = 'No special care needed';
 
   // A number alone is hard to judge, so each temperature also gets a heat level.
+  const LOW_MAX = 110;
+  const MEDIUM_MAX = 150;
   function heatLevel(temperature) {
-    if (temperature <= 110) return 'Low heat';
-    if (temperature <= 150) return 'Medium heat';
+    if (temperature <= LOW_MAX) return 'Low heat';
+    if (temperature <= MEDIUM_MAX) return 'Medium heat';
     return 'High heat';
+  }
+
+  // The three settings with the temperatures they cover, for the guide on the empty page.
+  function heatGuide() {
+    return [
+      { label: 'Low heat', dots: 1, range: 'Up to ' + temperatureLabel(LOW_MAX) },
+      { label: 'Medium heat', dots: 2, range: LOW_MAX + 1 + ' to ' + temperatureLabel(MEDIUM_MAX) },
+      { label: 'High heat', dots: 3, range: 'Above ' + temperatureLabel(MEDIUM_MAX) },
+    ];
   }
 
   function temperatureLabel(temperature) {
@@ -114,7 +127,10 @@
   }
 
   window.IroningLogic = {
+    EMPTY_TITLE,
+    EMPTY_BODY,
     EMPTY_MESSAGE,
+    heatGuide,
     heatLevel,
     temperatureLabel,
     describeTask,

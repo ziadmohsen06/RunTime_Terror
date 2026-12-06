@@ -313,3 +313,33 @@ describe('ironing page draft layout', () => {
     expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });
 });
+
+// Draft: the empty queue is a real empty state: what happened, what to do next, and a heat guide.
+describe('IroningLogic empty state', () => {
+  const logic = loadLogic();
+
+  it('splits the empty message into a title and a body without changing the message', () => {
+    expect(logic.EMPTY_TITLE).toBe('Nothing to iron right now');
+    expect(logic.EMPTY_BODY).toBe('Clothes that need ironing appear here after a wash.');
+    expect(logic.EMPTY_MESSAGE).toBe(logic.EMPTY_TITLE + '. ' + logic.EMPTY_BODY);
+  });
+
+  it('has a heat guide with the three settings, using the same limits as heatLevel', () => {
+    const guide = plain(logic.heatGuide());
+    expect(guide.map((g: any) => g.label)).toEqual(['Low heat', 'Medium heat', 'High heat']);
+    expect(guide.map((g: any) => g.dots)).toEqual([1, 2, 3]);
+    expect(guide.map((g: any) => g.range)).toEqual(['Up to 110 °C', '111 to 150 °C', 'Above 150 °C']);
+    expect(logic.heatLevel(110)).toBe('Low heat');
+    expect(logic.heatLevel(111)).toBe('Medium heat');
+    expect(logic.heatLevel(150)).toBe('Medium heat');
+    expect(logic.heatLevel(151)).toBe('High heat');
+  });
+});
+
+describe('ironing page empty state layout', () => {
+  it('sends the person to the Laundry page and draws the panel with its own styles', () => {
+    expect(read('ironing.js')).toContain("'laundry.html'");
+    expect(read('ironing.css')).toContain('.empty-panel');
+    expect(read('ironing.js')).toContain('heatGuide');
+  });
+});

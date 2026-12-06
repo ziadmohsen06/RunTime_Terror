@@ -120,7 +120,58 @@
   font-weight: 500;
 }
 
+/* Empty state: a quiet centred panel, a way forward and the heat guide. */
+#queueState.state { padding: 0; }
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 28px auto 0;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.empty-art {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.empty-art svg {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty-panel h3 { margin: 8px 0 0; font-size: 22px; color: var(--text); }
+.empty-panel p { margin: 0 0 6px; max-width: 42ch; }
+
+.heat-guide {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.heat-guide-item { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; }
+
 @media (max-width: 720px) {
+  .heat-guide { grid-template-columns: 1fr; gap: 10px; }
+  .heat-guide-item { flex-direction: row; justify-content: center; gap: 10px; }
   .heat-head { padding: 14px 16px; flex-wrap: wrap; gap: 8px 12px; }
   .iron-row {
     grid-template-columns: 56px minmax(0, 1fr);
