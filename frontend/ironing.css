@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin: 22px 0 14px;
+  margin: 0 0 14px;
 }
 .queue-bar h2 {
   display: flex;

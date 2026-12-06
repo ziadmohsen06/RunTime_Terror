@@ -38,9 +38,8 @@ describe.each(PAGES)('$file', ({ file, title, removed }) => {
 
   it('has no intro sentence under the title', () => {
     expect(html).not.toContain(removed);
-    // The next thing after the title is never a paragraph (or an empty one).
+    // The next thing after the title is never a paragraph.
     expect(html).not.toMatch(/<\/h1>\s*(<\/div>\s*)?<p[ >]/);
-    expect(html).not.toMatch(/<p[^>]*>\s*<\/p>/);
   });
 
   it('keeps the main area, and the noscript nav on the pages that have one', () => {

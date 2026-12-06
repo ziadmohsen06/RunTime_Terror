@@ -1,9 +1,5 @@
 /* Closet page only. Every color is a token from theme.css; nothing is hardcoded. */
 
-/* Page heading: the subtitle sits close under the title. */
-.main > h1:first-of-type { margin-bottom: 4px; }
-.main > h1:first-of-type + p { margin-bottom: 16px; }
-
 /* Add form: the six fields and the Add Item button share one row (they wrap on narrow screens). */
 .form-grid.add-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; margin-bottom: 0; }
 .add-row > div:not(.add-submit) { flex: 1 1 150px; min-width: 150px; }
