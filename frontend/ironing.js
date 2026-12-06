@@ -27,13 +27,58 @@
     notice.hidden = !text;
   }
 
+  // The line drawing for the empty state: an iron on its heel plate. Built with the DOM, like every icon.
+  function ironIllustration() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 48 48');
+    svg.setAttribute('aria-hidden', 'true');
+    for (const d of ['M5 37h38l-7-12a5 5 0 0 0-4.3-2.5H14c-5 0-8.6 6-9 14.5z', 'M14 22.5c0-6 3-9.5 8-9.5h5c4 0 6 2.5 6 6.5', 'M16 31h8']) {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  function heatDots(count) {
+    const dots = element('span', '', 'heat-dots');
+    dots.setAttribute('aria-hidden', 'true');
+    for (let i = 1; i <= 3; i++) dots.append(element('span', '', i <= count ? 'is-on' : ''));
+    return dots;
+  }
+
+  // An empty queue is not a dead end: say what happened, where items come from, and how the settings work.
+  function emptyPanel() {
+    const panel = element('div', '', 'empty-panel');
+    const badge = element('div', '', 'empty-art');
+    badge.append(ironIllustration());
+
+    const link = element('a', 'Go to Laundry', 'btn btn-secondary');
+    link.href = 'laundry.html';
+
+    const guide = element('ul', '', 'heat-guide');
+    guide.setAttribute('aria-label', 'Iron settings');
+    for (const setting of logic.heatGuide()) {
+      const entry = element('li', '', 'heat-guide-item');
+      entry.append(heatDots(setting.dots), element('strong', setting.label), element('span', setting.range, 'heat-range'));
+      guide.append(entry);
+    }
+
+    panel.append(badge, element('h3', logic.EMPTY_TITLE), element('p', logic.EMPTY_BODY, 'muted'), link, guide);
+    return panel;
+  }
+
   // kind: 'loading' | 'empty' | null (hide)
   function setState(kind, text) {
     state.replaceChildren();
     state.hidden = !kind;
     if (!kind) return;
-    if (kind === 'loading') state.append(element('span', '', 'spinner'));
-    state.append(document.createTextNode(text));
+    if (kind === 'empty') {
+      state.append(emptyPanel());
+      return;
+    }
+    state.append(element('span', '', 'spinner'), document.createTextNode(text));
   }
 
   function failure(status, serverMessage) {

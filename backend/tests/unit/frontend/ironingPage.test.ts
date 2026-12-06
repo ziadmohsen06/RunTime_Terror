@@ -268,7 +268,6 @@ describe('ironing page empty state layout', () => {
     expect(js).toContain('createElementNS');
     expect(js).toMatch(/function emptyPanel\(\)/);
     expect(js).toMatch(/kind === 'empty'/);
-    expect(js).toMatch(/kind === 'loading'/);
     expect(js).toContain("'spinner'");
     expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML/);
   });

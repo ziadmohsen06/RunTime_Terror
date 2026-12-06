@@ -72,6 +72,68 @@
 
 .iron-card .btn { width: 100%; margin-top: auto; }
 
+/* Empty state: a quiet centred panel, a way forward and the heat guide. */
+#queueState.state { padding: 0; }
+.empty-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 28px auto 0;
+  padding: 36px 28px 28px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.empty-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: var(--accent-soft-bg);
+  color: var(--accent-soft-fg);
+}
+.empty-art svg {
+  width: 46px;
+  height: 46px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty-panel h3 { margin: 8px 0 0; font-size: 22px; color: var(--text); }
+.empty-panel p { margin: 0 0 6px; max-width: 42ch; }
+
+.heat-guide {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--border);
+  list-style: none;
+}
+.heat-guide-item { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 14px; }
+.heat-range { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* One dot per heat step, like the dots on an iron's dial: filled up to the setting. */
+.heat-dots { display: inline-flex; gap: 5px; }
+.heat-dots span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+.heat-dots span.is-on { background: var(--accent); }
+
 @media (max-width: 720px) {
   .queue-grid { grid-template-columns: 1fr; }
+  .heat-guide { grid-template-columns: 1fr; gap: 10px; }
+  .heat-guide-item { flex-direction: row; justify-content: center; gap: 10px; }
 }
