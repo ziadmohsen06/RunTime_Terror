@@ -86,7 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 69 suites and 1,275 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 69 suites and 1,276 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -488,7 +488,7 @@ which clothes I wear the most and which ones I never wear.
 With `npm run dev` running, open `/wear-log.html`.
 
 - **Pick items:** choose the day (Today, Yesterday or Pick date) and a category, then tick photo
-  tiles (140px squares, like the history; the list scrolls inside the card beside the summary, and the summary box is as tall as the list). The panel beside them (below them under 900px) lists what will be logged; remove an item
+  tiles (140px squares, like the history; the list scrolls inside the card beside the summary, and the summary box grows with what you pick). The panel beside them (below them under 900px) lists what will be logged; remove an item
   there or untick its tile. Today sends no date, so the server's clock decides.
 - **Category chips** show only the categories your items have, using the Closet's names. Free-text
   words are grouped as on the Outfits page ("jeans" is under Bottoms); unknown ones get their own chip.
