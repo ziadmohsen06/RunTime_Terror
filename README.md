@@ -86,7 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 69 suites and 1,290 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 69 suites and 1,292 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -488,7 +488,8 @@ which clothes I wear the most and which ones I never wear.
 With `npm run dev` running, open `/wear-log.html`.
 
 - **Pick items:** choose the day (Today, Yesterday or Pick date) and a category, then tick photo
-  tiles. The tiles use the whole width (6 per row, 4 on tablets, 3 on phones). As soon as you pick
+  tiles. The tiles look like the History thumbnails (one shared size, radius and icon tile) and
+  fill the whole width (3 per row on phones). As soon as you pick
   something, a bar slides up at the bottom of the screen with the day, what you picked (remove an
   item with its x, or untick its tile) and the **Log N items** button; it disappears when nothing is
   picked. Today sends no date, so the server's clock decides.

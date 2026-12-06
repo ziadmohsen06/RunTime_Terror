@@ -1,5 +1,24 @@
 /* Wear Log page. Only tokens from theme.css: no hex colors here. */
 
+/* One definition of a thumbnail, used by the History rows and by the tiles of the log form, so they
+   cannot drift apart. Phones use a smaller size for both. */
+:root {
+  --thumb-size: 140px;
+  --thumb-radius: 8px;
+}
+@media (max-width: 720px) {
+  :root { --thumb-size: 96px; }
+}
+.wear-thumb-photo,
+.wear-pick-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--thumb-radius);
+  object-fit: cover;
+  background: var(--nav-hover);
+}
+
 /* Date and outfit fields stay a readable width instead of stretching across the card. */
 .wear-form-grid { grid-template-columns: repeat(auto-fill, minmax(220px, 300px)); }
 
@@ -9,18 +28,16 @@
 .wear-bar[hidden],
 #pickedDate[hidden] { display: none; }
 
-.wear-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 18px; }
+.wear-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-bottom: 14px; }
 .wear-toolbar .chip-row { margin: 0; }
 #pickedDate { width: auto; }
 
-/* Auto-fill tiles of at least 110px, but never more than 6 in a row; 4 on tablets, 3 on phones. */
+/* As many columns as fit at the thumbnail size; they share the leftover width, so every row ends
+   flush with the panel. The photos are square, so a tile grows a little with its column. 3 per row on phones. */
 .wear-pick-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(110px, calc((100% - 80px) / 6)), 1fr));
-  gap: 16px;
-}
-@media (max-width: 1024px) {
-  .wear-pick-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  grid-template-columns: repeat(auto-fill, minmax(var(--thumb-size), 1fr));
+  gap: 14px 12px;
 }
 @media (max-width: 720px) {
   .wear-pick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -43,15 +60,7 @@
   text-align: left;
   cursor: pointer;
 }
-.wear-pick-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 10px;
-  object-fit: cover;
-  background: var(--nav-hover);
-  transition: opacity 140ms ease-out, box-shadow 140ms ease-out;
-}
+.wear-pick-photo { transition: opacity 140ms ease-out, box-shadow 140ms ease-out; }
 .wear-pick:hover .wear-pick-photo { opacity: 0.85; }
 /* The picked photo gets a 2px accent outline and a check in its corner. */
 .wear-pick[aria-checked="true"] .wear-pick-photo { box-shadow: 0 0 0 2px var(--accent); }
@@ -62,7 +71,7 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  margin-top: 10px;
+  margin-top: 8px;
   font-size: 14px;
   font-weight: 600;
 }
@@ -89,8 +98,6 @@
   font-size: 13px;
 }
 .wear-pick[aria-checked="true"] .wear-pick-check { display: grid; }
-/* No photo, or a broken one: a quiet tinted square with the category icon. */
-.wear-pick .wear-icon-tile { background: var(--nav-hover); color: var(--muted); }
 
 /* Read out by screen readers, never shown. */
 .wear-sr {
@@ -112,7 +119,7 @@
   display: flex;
   align-items: center;
   gap: 12px 16px;
-  margin-top: 18px;
+  margin-top: 14px;
   padding: 12px 16px;
   border: 1.5px solid var(--border);
   border-radius: 12px;
@@ -227,7 +234,7 @@
 .wear-day .wear-day-meta { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
 .wear-thumbs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 140px));
+  grid-template-columns: repeat(4, minmax(0, var(--thumb-size)));
   justify-content: start;
   align-content: start;
   gap: 12px;
@@ -236,20 +243,12 @@
   list-style: none;
 }
 @media (max-width: 1024px) {
-  .wear-thumbs { grid-template-columns: repeat(3, minmax(0, 140px)); }
+  .wear-thumbs { grid-template-columns: repeat(3, minmax(0, var(--thumb-size))); }
 }
 @media (max-width: 720px) {
-  .wear-thumbs { grid-template-columns: repeat(2, minmax(0, 140px)); }
+  .wear-thumbs { grid-template-columns: repeat(2, minmax(0, var(--thumb-size))); }
 }
 .wear-thumb { min-width: 0; }
-.wear-thumb-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 8px;
-  object-fit: cover;
-  background: var(--nav-hover);
-}
 /* No photo, or a broken one: the same tinted category icon as on the Closet page. Both the picker
    and the history use it; it comes after the photo rules so that its colors win. */
 .wear-icon-tile {
