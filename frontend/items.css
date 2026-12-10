@@ -139,12 +139,16 @@ input:disabled { opacity: 0.6; cursor: not-allowed; }
 .edit-fields > div:nth-child(5), .edit-fields > div:last-child { grid-column: 1 / -1; }
 .edit-dialog p:empty { display: none; }
 
-/* Filters: search and the three filters, up to 240px wide each, on one line; Clear filters pushed to
-   the far right of it. */
-.form-grid.filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin-bottom: 16px; }
-.form-grid.filters > div:not(.filter-clear) { flex: 0 1 240px; min-width: 180px; }
+/* Filters: search, Category, Color, Fabric and Season share one line, up to 240px each; Clear filters sits at
+   the far right. Below 900px the row wraps, and on a phone each field takes the full width. */
+.form-grid.filters { display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 14px; margin-bottom: 16px; }
+.form-grid.filters > div:not(.filter-clear) { flex: 1 1 0; min-width: 0; max-width: 240px; }
+@media (max-width: 900px) {
+  .form-grid.filters { flex-wrap: wrap; }
+  .form-grid.filters > div:not(.filter-clear) { flex: 0 1 240px; min-width: 180px; }
+}
 @media (max-width: 640px) {
-  .form-grid.filters > div:not(.filter-clear) { flex: 1 1 100%; }
+  .form-grid.filters > div:not(.filter-clear) { flex: 1 1 100%; max-width: none; }
 }
 
 /* Photo link check under the photo field: a small preview, or a one-line hint. */

@@ -449,6 +449,13 @@ describe('closet page behaviour', () => {
     expect(js).toMatch(/el\.filterColor\.addEventListener\('input', \(\) => \{\s*clearTimeout\(colorTimer\);\s*colorTimer = setTimeout\(applyServerFilters, 300\);/);
   });
 
+  it('keeps all five filters and Clear filters on one line on a desktop-width page', () => {
+    const css = read('items.css');
+    // The filter fields shrink to share the row (flex-basis 0) instead of a fixed 240px that wraps.
+    expect(css).toMatch(/\.form-grid\.filters > div:not\(\.filter-clear\) \{[^}]*flex: 1 1 0/);
+    expect(css).toMatch(/\.form-grid\.filters \{[^}]*flex-wrap: nowrap/);
+  });
+
   // US-closet filter by fabric: a text box like Color, not a drop-down; it filters as you type.
   it('has a Fabric text box between Color and Season, not a drop-down', () => {
     expect(html).toMatch(/<label for="filterFabric">Fabric<\/label>\s*<input id="filterFabric" placeholder="e\.g\. Cotton"[^>]*>/);
