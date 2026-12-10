@@ -14,7 +14,7 @@ Short names used below:
 - **SQLITE** = `tests/unit/SqliteRecurringPersistence.test.ts`
 - **AUTH** = `tests/e2e/auth.e2e.test.ts`
 - **PAGES** = `tests/unit/frontend/pages.test.ts`
-- **TABS** = `tests/unit/frontend/recurringPage.test.ts`
+- **PAGE** = `tests/unit/frontend/recurringPage.test.ts` (the vertical page; it replaced the three tabs)
 
 ## Stories
 
@@ -34,7 +34,7 @@ Short names used below:
 | US-R12 | derived | As a user, I want to be asked to log in, so that nobody else can use my account. |
 | US-R13 | derived | As a user, I want clear messages when something is wrong (empty title, unknown day, duplicate task) so that I can fix it. |
 | US-R14 | derived | As a user, I want a page where I can do all of this in light or dark mode. |
-| US-R15 | derived | As a user, I want this week, reminders and my weekly tasks on separate tabs, with the unread count on the Reminders tab, so that I see one list at a time. |
+| US-R15 | derived | As a user, I want one vertical page: a Monday-to-Sunday timeline of this week, then collapsible Reminders (unread count always visible, open when something is unread) and My weekly tasks, so that I see my week at a glance. |
 
 ## Story to test
 
@@ -96,11 +96,13 @@ Short names used below:
 | US-R13 | SVC | rejects an empty title / rejects a title longer than 100 characters / rejects an invalid day / rejects an invalid period key |
 | US-R14 | PAGES | `recurring.html` loads the auth client in its head; calls the API through authFetch, never plain fetch; links to the ironing page |
 | US-R14 | manual | Browser run (headless Edge, light and dark): see the PR description for the checklist |
-| US-R15 | TABS | has a labelled tablist of three tabs under the add form, with "This week" selected |
-| US-R15 | TABS | has one tabpanel per tab, only the first one visible |
-| US-R15 | TABS | from %s the %s key goes to %s |
-| US-R15 | TABS | shows the number on the tab, and hides it at 0 |
-| US-R15 | TABS | shows only the selected panel, with one tab in the tab order, and keeps the choice in memory only |
+| US-R15 | PAGE | weekDays: always seven days Monday to Sunday; empty list; one day; two tasks on a day; today in the middle; a Sunday today; a month and year change; dates come from the tasks' week |
+| US-R15 | PAGE | dayLabels: short name, date or Today, spoken heading |
+| US-R15 | PAGE | has the add form as one bar with the same ids; This week with its period label; no tabs |
+| US-R15 | PAGE | has a real button that controls the panel, collapsed to start with (Reminders, My weekly tasks); the unread badge sits in the Reminders header |
+| US-R15 | PAGE | shouldOpenReminders opens only when something is unread; shows the number on the header, and hides it at 0 |
+| US-R15 | PAGE | draws the week as an ordered list with a spoken heading per day; toggles with aria-expanded; keeps the choice in memory only |
+| US-R15 | PAGE | recurring.css: theme tokens only, line and dots, phone layout, visible focus, fade only when motion is allowed |
 
 ## Notes
 
