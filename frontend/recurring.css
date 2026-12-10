@@ -1,0 +1,118 @@
+/* Recurring tasks: one vertical page. An add bar, a Monday-to-Sunday timeline and two collapsible
+   sections. Theme tokens only, so light and dark both follow theme.css. */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Add bar ---------- */
+.add-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
+.add-label { margin: 0; font-size: 16px; white-space: nowrap; }
+.add-title { flex: 1 1 220px; min-width: 0; }
+.add-day { flex: 0 0 170px; }
+.add-fields .btn { flex: none; }
+#formMessage:empty { display: none; }
+#formMessage .notice { margin-bottom: 0; }
+
+/* ---------- Week timeline ---------- */
+.timeline { list-style: none; margin: 0; padding: 0; }
+.day {
+  display: grid;
+  grid-template-columns: 76px 20px minmax(0, 1fr);
+  column-gap: 14px;
+  padding-bottom: 18px;
+}
+.day:last-child { padding-bottom: 0; }
+.day-when { padding-top: 1px; text-align: right; line-height: 1.25; }
+.day-short { font-weight: 600; }
+.day-date { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.day.is-today .day-date { color: var(--accent); font-weight: 600; }
+
+/* The line runs behind the dots from one day to the next. It is decoration only. */
+.day-rail { position: relative; }
+.day-rail::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: -18px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--border);
+}
+.day:first-child .day-rail::before { top: 10px; }
+.day:last-child .day-rail::before { bottom: auto; height: 10px; }
+.day-dot {
+  position: relative;
+  display: block;
+  width: 12px;
+  height: 12px;
+  margin: 4px auto 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--surface);
+}
+.day.has-tasks .day-dot { border-color: var(--accent); }
+.day.is-today .day-dot { border-color: var(--accent); background: var(--accent); }
+
+.day-body { min-width: 0; }
+.day-body .list-row { padding: 8px 0; }
+.day-body .list-row:first-child { padding-top: 0; }
+.day-body .list-row:last-child { padding-bottom: 0; }
+.day-empty { margin: 0; padding-top: 1px; font-size: 14px; }
+
+/* ---------- Collapsible sections ---------- */
+.fold-head { margin: 0; }
+.fold-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fold-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.fold-title { display: inline-flex; align-items: center; gap: 8px; }
+.fold-chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+}
+.fold-toggle[aria-expanded="true"] .fold-chevron { transform: rotate(-135deg); }
+.fold-body { margin-top: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .fold-body:not([hidden]) { animation: fold-in 160ms ease-out; }
+  @keyframes fold-in { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* ---------- Phones: the day sits above its tasks ---------- */
+@media (max-width: 640px) {
+  .add-fields { flex-direction: column; align-items: stretch; }
+  .add-title, .add-day { flex: none; }
+  .add-fields .btn { width: 100%; }
+  .day { grid-template-columns: 20px minmax(0, 1fr); column-gap: 12px; }
+  .day-rail { grid-column: 1; grid-row: 1 / span 2; }
+  .day-when { grid-column: 2; grid-row: 1; display: flex; align-items: baseline; gap: 8px; text-align: left; margin-bottom: 6px; }
+  .day-body { grid-column: 2; grid-row: 2; }
+}

@@ -53,7 +53,7 @@ Each page starts with its title and goes straight to the content: there is no in
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. When it is empty, a panel explains why, links to Laundry and shows the heat guide. |
 | `wear-log.html` | Wear log | Pick what you wore from photos (or a saved outfit), see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
-| `recurring.html` | Recurring tasks | Add a weekly task; tabs for this week, reminders (with the unread count) and your weekly tasks. |
+| `recurring.html` | Recurring tasks | Add a weekly task from one bar; a Monday-to-Sunday timeline of this week; collapsible Reminders (with the unread count, open when something is unread) and My weekly tasks. |
 
 `index.html` only redirects to `items.html`, so old links keep working.
 
@@ -87,6 +87,7 @@ Deploying it online is described in `docs/deployment.md`.
 ### Testing
 
 `cd backend && npm test` runs 69 suites and 1,304 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 69 suites and 1,317 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,

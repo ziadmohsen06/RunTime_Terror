@@ -1,4 +1,4 @@
-// Recurring tasks page: weekly tasks, this week's occurrences and reminders.
+// Recurring tasks page: this week's timeline, reminders and weekly tasks, on one vertical page.
 // Every API call goes through authFetch (adds the token, sends a 401 back to the login page).
 (function () {
   const L = window.RecurringLogic;
@@ -19,33 +19,35 @@
     reminders: document.getElementById('reminders'),
     unreadCount: document.getElementById('unreadCount'),
     periodLabel: document.getElementById('periodLabel'),
+    remindersToggle: document.getElementById('remindersToggle'),
+    remindersPanel: document.getElementById('remindersPanel'),
+    tasksToggle: document.getElementById('tasksToggle'),
+    tasksPanel: document.getElementById('tasksPanel'),
   };
 
-  // ---------- Tabs ----------
-  // Only the selected tab's section is shown. The choice is kept while the page is open.
-  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
-  let currentTab = L.DEFAULT_TAB;
+  // ---------- Collapsible sections ----------
+  // Reminders and My weekly tasks are real buttons that show and hide their panel. The choice is
+  // kept in memory only. The first time a list loads, its section is opened or closed for the person:
+  // Reminders opens when something is unread, and either one opens if its list failed to load, so
+  // Retry shows. After that, or once the person has used the button, the section stays as it is.
+  const touched = new Set();
 
-  function selectTab(key) {
-    currentTab = key;
-    for (const tab of tabs) {
-      const selected = tab.dataset.tab === key;
-      const panel = document.getElementById(tab.getAttribute('aria-controls'));
-      tab.setAttribute('aria-selected', String(selected));
-      tab.tabIndex = selected ? 0 : -1;
-      panel.hidden = !selected;
-    }
+  function setOpen(toggle, panel, open) {
+    toggle.setAttribute('aria-expanded', String(open));
+    panel.hidden = !open;
   }
 
-  for (const tab of tabs) {
-    tab.addEventListener('click', () => selectTab(tab.dataset.tab));
-    tab.addEventListener('keydown', (event) => {
-      const next = L.tabAfterKey(currentTab, event.key);
-      if (!next) return;
-      event.preventDefault();
-      selectTab(next);
-      tabs.find((other) => other.dataset.tab === next).focus();
+  for (const [toggle, panel] of [[el.remindersToggle, el.remindersPanel], [el.tasksToggle, el.tasksPanel]]) {
+    toggle.addEventListener('click', () => {
+      touched.add(toggle);
+      setOpen(toggle, panel, toggle.getAttribute('aria-expanded') !== 'true');
     });
+  }
+
+  function autoOpen(toggle, panel, open) {
+    if (touched.has(toggle)) return;
+    touched.add(toggle);
+    setOpen(toggle, panel, open);
   }
 
   // ---------- Errors ----------
@@ -223,11 +225,89 @@
       }
       el.tasks.replaceChildren(list);
     } catch (error) {
+      autoOpen(el.tasksToggle, el.tasksPanel, true);
       loadFailure(el.tasks, error, loadTasks);
     }
   }
 
-  // ---------- This week's occurrences ----------
+  // ---------- This week's timeline ----------
+  function occurrenceRow(occurrence) {
+    const done = occurrence.status === 'DONE';
+    const row = document.createElement('li');
+    row.className = 'list-row' + (done ? ' is-done' : '');
+
+    const text = document.createElement('div');
+    text.className = 'grow';
+    const name = document.createElement('strong');
+    name.textContent = occurrence.title;
+    text.appendChild(name);
+    row.appendChild(text);
+
+    if (done) {
+      // Completing again would be harmless, but there is nothing left to do.
+      row.appendChild(badge('Done', 'status-clean'));
+    } else {
+      row.append(
+        badge('To do', 'status-unknown'),
+        rowButton('Complete', 'btn', (button) =>
+          rowAction(
+            button,
+            () => request('POST', '/occurrences/' + occurrence.id + '/complete'),
+            loadOccurrences,
+            'Marked as done'
+          )
+        )
+      );
+    }
+    return row;
+  }
+
+  // One day of the timeline: the day and date, the line and dot (decoration), then its tasks.
+  function dayItem(day) {
+    const words = L.dayLabels(day);
+    const item = document.createElement('li');
+    item.className = 'day' + (day.items.length ? ' has-tasks' : '') + (day.isToday ? ' is-today' : '');
+
+    const when = document.createElement('div');
+    when.className = 'day-when';
+    when.setAttribute('aria-hidden', 'true');
+    const short = document.createElement('span');
+    short.className = 'day-short';
+    short.textContent = words.short;
+    const date = document.createElement('div');
+    date.className = 'day-date';
+    date.textContent = words.dateText;
+    when.append(short, date);
+
+    const rail = document.createElement('div');
+    rail.className = 'day-rail';
+    rail.setAttribute('aria-hidden', 'true');
+    const dot = document.createElement('span');
+    dot.className = 'day-dot';
+    rail.appendChild(dot);
+
+    const body = document.createElement('div');
+    body.className = 'day-body';
+    const heading = document.createElement('h3');
+    heading.className = 'sr-only';
+    heading.textContent = words.spoken;
+    body.appendChild(heading);
+    if (day.items.length === 0) {
+      const empty = document.createElement('p');
+      empty.className = 'day-empty muted';
+      empty.textContent = 'Nothing due';
+      body.appendChild(empty);
+    } else {
+      const tasks = document.createElement('ul');
+      tasks.className = 'list';
+      tasks.append(...day.items.map(occurrenceRow));
+      body.appendChild(tasks);
+    }
+
+    item.append(when, rail, body);
+    return item;
+  }
+
   async function loadOccurrences() {
     el.occurrences.replaceChildren(state('Loading this week...', true));
     try {
@@ -237,44 +317,11 @@
         el.occurrences.replaceChildren(state('Nothing due this week. Add a weekly task to get started.'));
         return;
       }
-      occurrences.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-
-      const list = document.createElement('ul');
-      list.className = 'list';
-      for (const occurrence of occurrences) {
-        const done = occurrence.status === 'DONE';
-        const row = document.createElement('li');
-        row.className = 'list-row' + (done ? ' is-done' : '');
-
-        const text = document.createElement('div');
-        text.className = 'grow';
-        const name = document.createElement('strong');
-        name.textContent = occurrence.title;
-        const due = document.createElement('div');
-        due.className = 'muted num';
-        due.textContent = dayLabel(occurrence.dayOfWeek) + ', ' + occurrence.dueDate;
-        text.append(name, due);
-        row.appendChild(text);
-
-        if (done) {
-          // Completing again would be harmless, but there is nothing left to do.
-          row.appendChild(badge('Done', 'status-clean'));
-        } else {
-          row.append(
-            badge('To do', 'status-unknown'),
-            rowButton('Complete', 'btn', (button) =>
-              rowAction(
-                button,
-                () => request('POST', '/occurrences/' + occurrence.id + '/complete'),
-                loadOccurrences,
-                'Marked as done'
-              )
-            )
-          );
-        }
-        list.appendChild(row);
-      }
-      el.occurrences.replaceChildren(list);
+      const timeline = document.createElement('ol');
+      timeline.className = 'timeline';
+      timeline.setAttribute('aria-label', 'This week, day by day');
+      timeline.append(...L.weekDays(occurrences, L.localIso(new Date())).map(dayItem));
+      el.occurrences.replaceChildren(timeline);
     } catch (error) {
       loadFailure(el.occurrences, error, loadOccurrences);
     }
@@ -293,6 +340,7 @@
     try {
       const reminders = await request('GET', '/reminders');
       showUnread(L.unreadCount(reminders));
+      autoOpen(el.remindersToggle, el.remindersPanel, L.shouldOpenReminders(reminders));
       if (reminders.length === 0) {
         el.reminders.replaceChildren(state('No reminders yet. They appear when a weekly task comes due.'));
         return;
@@ -325,6 +373,7 @@
       el.reminders.replaceChildren(list);
     } catch (error) {
       showUnread(0);
+      autoOpen(el.remindersToggle, el.remindersPanel, true);
       loadFailure(el.reminders, error, loadReminders);
     }
   }
@@ -346,7 +395,6 @@
     }
   });
 
-  selectTab(currentTab);
   loadOccurrences();
   loadReminders();
   loadTasks();
