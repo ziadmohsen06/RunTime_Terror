@@ -93,6 +93,116 @@ describe('ItemPhoto.tile', () => {
   });
 });
 
+describe('ItemPhoto.iconKey', () => {
+  const photo = loadPhoto();
+  const key = (category?: string, name?: string) => photo.iconKey({ category, name });
+
+  it.each([
+    ['Navy hoodie', 'hoodie'],
+    ['Grey hoody', 'hoodie'],
+    ['Crew SWEATSHIRT', 'hoodie'],
+    ['Wool pullover', 'hoodie'],
+    ['Leather belt', 'belt'],
+    ['T-shirt', 'tshirt'],
+    ['TShirt', 'tshirt'],
+    ['white tee', 'tshirt'],
+    ['Linen shirt', 'tshirt'],
+    ['Sport watch', 'watch'],
+  ])('picks the icon for the name "%s": %s', (name, expected) => {
+    expect(key('Accessories', name)).toBe(expected);
+    expect(key(undefined, name)).toBe(expected);
+  });
+
+  it('ignores letter case and punctuation in the name', () => {
+    expect(key('Tops', '  My HOODIE!! ')).toBe('hoodie');
+    expect(key('Accessories', 'black-belt')).toBe('belt');
+    expect(key('Shoes', '"Tee"')).toBe('tshirt');
+  });
+
+  it('lets a name keyword beat the category', () => {
+    expect(key('Tops', 'Zip hoodie')).toBe('hoodie');
+    expect(key('Accessories', 'Brown belt')).toBe('belt');
+    expect(key('Bottoms', 'Belt-loop jeans')).toBe('belt');
+  });
+
+  it('uses whole words only, so a keyword inside another word does not count', () => {
+    expect(key('Accessories', 'Beltane scarf')).toBe('accessories');
+    expect(key('Tops', 'Teetering stack')).toBe('tshirt'); // falls back to the category
+    expect(key('Shoes', 'Watchful trainers')).toBe('shoes');
+    expect(key('Tops', 'Hoodies')).toBe('hoodie'); // a plain plural is still the word
+  });
+
+  it.each([
+    ['top', 'tshirt'], ['Tops', 'tshirt'], ['TOP', 'tshirt'],
+    ['bottom', 'bottoms'], ['Bottoms', 'bottoms'],
+    ['dress', 'dresses'], ['Dresses', 'dresses'],
+    ['jacket', 'jackets'], ['Jackets', 'jackets'],
+    ['shoe', 'shoes'], ['Shoes', 'shoes'],
+    ['accessory', 'accessories'], ['Accessories', 'accessories'],
+  ])('maps the category %s to %s', (category, expected) => {
+    expect(key(category, 'Item')).toBe(expected);
+    expect(key(category)).toBe(expected);
+  });
+
+  it('keeps the old watch icon for an Accessories item with no recognised name', () => {
+    expect(key('Accessories', 'Scarf')).toBe('accessories');
+  });
+
+  it('falls back to the hanger for an unknown category and no keyword', () => {
+    expect(key('Capes', 'Red thing')).toBe('hanger');
+    expect(key('', '')).toBe('hanger');
+    expect(key(undefined, undefined)).toBe('hanger');
+    expect(key('hoodie')).toBe('hanger');
+  });
+});
+
+describe('ItemPhoto.tile with a name', () => {
+  const photo = loadPhoto();
+  const paths = (category: string, name?: string) =>
+    photo.tile(category, 'x', name).children[0].children.map((node: any) => node.attributes.d);
+
+  it('still works with two arguments, as before', () => {
+    expect(paths('Tops')).toEqual(paths('top'));
+    expect(paths('Capes')).toEqual(paths(''));
+  });
+
+  it('draws a hoodie and a belt that are real drawings, and differ from the t-shirt and watch', () => {
+    const hoodie = paths('Tops', 'Hoodie');
+    const belt = paths('Accessories', 'Belt');
+    expect(hoodie.length).toBeGreaterThanOrEqual(1);
+    expect(belt.length).toBeGreaterThanOrEqual(1);
+    for (const d of [...hoodie, ...belt]) expect(typeof d).toBe('string');
+    expect(hoodie).not.toEqual(paths('Tops', 'Plain tee'));
+    expect(belt).not.toEqual(paths('Accessories', 'Watch'));
+    expect(hoodie).not.toEqual(belt);
+    expect(hoodie).not.toEqual(paths('', ''));
+  });
+
+  it('draws the watch for an Accessories item without a keyword, and for the word watch', () => {
+    expect(paths('Accessories', 'Scarf')).toEqual(paths('Accessories', 'Sport watch'));
+  });
+
+  it('draws a t-shirt for a "top" category, a "shirt" or "tee" name, and the old Tops icon', () => {
+    const tshirt = paths('Tops');
+    expect(paths('top', 'T-shirt')).toEqual(tshirt);
+    expect(paths('shirt', 'white tee')).toEqual(tshirt);
+    expect(paths('Capes', 'Linen shirt')).toEqual(tshirt);
+    expect(tshirt).not.toEqual(paths('', ''));
+  });
+
+  it('keeps trousers and shoes for jeans and trainers', () => {
+    expect(paths('Bottoms', 'Jeans')).toEqual(paths('Bottoms'));
+    expect(paths('Shoes', 'Adidas')).toEqual(paths('Shoes'));
+  });
+});
+
+describe('the callers pass the item name', () => {
+  it('items.js and wear-log.js give the name to ItemPhoto.tile', () => {
+    expect(read('items.js')).toMatch(/ItemPhoto\.tile\(item\.category, '[^']+', item\.name\)/);
+    expect(read('wear-log.js')).toMatch(/ItemPhoto\.tile\(item\.category, [^)]*, item\.name\)/);
+  });
+});
+
 describe('ItemPhoto is shared, not copied', () => {
   it.each(['items.html', 'wear-log.html'])('%s loads items-logic.js, then item-photo.js, before its page script', (page) => {
     const html = read(page);
