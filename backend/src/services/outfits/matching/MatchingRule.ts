@@ -12,4 +12,13 @@ export interface MatchContext {
 export interface MatchingRule {
   readonly name: string;
   score(items: Item[], context: MatchContext): number;
+  // Which items pulled score() down, judged by the same test score() uses, so the two cannot
+  // disagree. Empty when the score is 100.
+  weakItems(items: Item[], context: MatchContext): WeakResult;
+}
+
+export interface WeakResult {
+  itemIds: number[];
+  // Only for rules that judge pairs of items: the failing pairs, as item ids.
+  pairs?: [number, number][];
 }

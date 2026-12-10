@@ -1,7 +1,7 @@
 import { Occasion } from '../../../src/domain/enums/Occasion';
 import { Season } from '../../../src/domain/enums/Season';
 import { ColorRule } from '../../../src/services/outfits/matching/ColorRule';
-import { MatchContext } from '../../../src/services/outfits/matching/MatchingRule';
+import { MatchContext, MatchingRule } from '../../../src/services/outfits/matching/MatchingRule';
 import { OccasionRule } from '../../../src/services/outfits/matching/OccasionRule';
 import { SeasonRule } from '../../../src/services/outfits/matching/SeasonRule';
 import { makeItem } from '../../helpers/outfitFixtures';
@@ -66,7 +66,7 @@ describe('OccasionRule.weakItems', () => {
 });
 
 describe('ColorRule.weakItems', () => {
-  const rule = new ColorRule();
+  const rule: MatchingRule = new ColorRule();
 
   it('lists the clashing pair and both of its items', () => {
     const red = makeItem({ id: 31, color: 'red' });

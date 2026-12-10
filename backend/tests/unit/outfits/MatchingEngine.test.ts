@@ -2,7 +2,7 @@ import { Item } from '../../../src/domain/entities/Item';
 import { Occasion } from '../../../src/domain/enums/Occasion';
 import { Season } from '../../../src/domain/enums/Season';
 import { MatchingEngine } from '../../../src/services/outfits/matching/MatchingEngine';
-import { MatchContext, MatchingRule } from '../../../src/services/outfits/matching/MatchingRule';
+import { MatchContext, MatchingRule, WeakResult } from '../../../src/services/outfits/matching/MatchingRule';
 import { makeItem } from '../../helpers/outfitFixtures';
 
 const context: MatchContext = { occasion: Occasion.CASUAL, season: Season.SUMMER };
@@ -16,6 +16,10 @@ class StubRule implements MatchingRule {
 
   score(items: Item[]): number {
     return this.scores.get(items) ?? 0;
+  }
+
+  weakItems(): WeakResult {
+    return { itemIds: [] };
   }
 }
 
@@ -34,8 +38,8 @@ describe('MatchingEngine', () => {
 
     expect(ranked.totalScore).toBe(42);
     expect(ranked.breakdown).toEqual([
-      { rule: 'a', score: 30 },
-      { rule: 'b', score: 12 },
+      { rule: 'a', score: 30, weakItemIds: [] },
+      { rule: 'b', score: 12, weakItemIds: [] },
     ]);
   });
 
@@ -114,7 +118,7 @@ describe('MatchingEngine', () => {
 
   it('hands the occasion and season to each rule', () => {
     const score = jest.fn().mockReturnValue(1);
-    const engine = new MatchingEngine([{ name: 'spy', score }]);
+    const engine = new MatchingEngine([{ name: 'spy', score, weakItems: () => ({ itemIds: [] }) }]);
 
     engine.rank([first], context);
 
@@ -130,6 +134,10 @@ describe('MatchingEngine', () => {
       score(items: Item[]): number {
         return items.filter((item) => item.fabric === 'linen').length * 10;
       }
+
+      weakItems(): WeakResult {
+        return { itemIds: [] };
+      }
     }
 
     const linen = [makeItem({ id: 401, fabric: 'linen' })];
@@ -139,7 +147,7 @@ describe('MatchingEngine', () => {
     const ranked = engine.rank([wool, linen], context);
 
     expect(ranked[0].items).toBe(linen);
-    expect(ranked[0].breakdown).toEqual([{ rule: 'linen', score: 10 }]);
+    expect(ranked[0].breakdown).toEqual([{ rule: 'linen', score: 10, weakItemIds: [] }]);
   });
 
   // The engine only forwards what a rule says about its weak items; it never looks at a rule's name.
