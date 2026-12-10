@@ -449,6 +449,15 @@ describe('closet page behaviour', () => {
     expect(js).toMatch(/el\.filterColor\.addEventListener\('input', \(\) => \{\s*clearTimeout\(colorTimer\);\s*colorTimer = setTimeout\(applyServerFilters, 300\);/);
   });
 
+  it('asks for Fabric before Season in the add form', () => {
+    const html = read('items.html');
+    const at = (id: string) => html.indexOf(`<label for="${id}">`);
+    expect(at('color')).toBeGreaterThan(-1);
+    expect(at('fabric')).toBeGreaterThan(at('color'));
+    expect(at('season')).toBeGreaterThan(at('fabric'));
+    expect(at('photoUrl')).toBeGreaterThan(at('season'));
+  });
+
   it('keeps all five filters and Clear filters on one line on a desktop-width page', () => {
     const css = read('items.css');
     // The filter fields shrink to share the row (flex-basis 0) instead of a fixed 240px that wraps.
