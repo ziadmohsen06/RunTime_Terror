@@ -200,8 +200,10 @@
   padding: 14px 16px;
   border: 1.5px solid var(--border);
   border-radius: 12px;
-  background: var(--surface);
+  background: var(--surface-raised);
+  transition: background-color 140ms ease-out, border-color 140ms ease-out;
 }
+.wear-stat:hover { background: var(--surface-raised-hover); border-color: var(--accent); }
 .wear-stat h3 { margin-bottom: 6px; }
 .wear-stat .list-row { padding: 8px 0; gap: 8px; }
 .wear-stat .list-row .grow { flex: 1 1 auto; }

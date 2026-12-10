@@ -146,8 +146,8 @@
     return !text || String(item.name || '').toLowerCase().includes(text);
   }
 
-  // Would the current filters show this item? filters = { category, season, color, status, search },
-  // the same rules as the server (category and season equal, color contains, ignoring case) and the
+  // Would the current filters show this item? filters = { category, season, color, fabric, status, search },
+  // the same rules as the server (category and season equal, color and fabric contain, ignoring case) and the
   // page (status chip, where "in_laundry" also means washing and drying; name search).
   function matchesFilters(item, filters) {
     const f = filters || {};
@@ -156,6 +156,7 @@
     // A season filter also shows items worn all year ("All Season").
     if (f.season && !same(item.season, f.season) && !same(item.season, 'All Season')) return false;
     if (f.color && !String(item.color || '').toLowerCase().includes(String(f.color).trim().toLowerCase())) return false;
+    if (f.fabric && !String(item.fabric || '').toLowerCase().includes(String(f.fabric).trim().toLowerCase())) return false;
     if (f.status) {
       const laundry = ['in_laundry', 'washing', 'drying'];
       const ok = f.status === 'in_laundry' ? laundry.includes(item.status) : item.status === f.status;
@@ -167,7 +168,7 @@
   // Any filter or search in use?
   function filtersActive(filters) {
     const f = filters || {};
-    return Boolean(f.category || f.season || String(f.color || '').trim() || f.status || String(f.search || '').trim());
+    return Boolean(f.category || f.season || String(f.color || '').trim() || String(f.fabric || '').trim() || f.status || String(f.search || '').trim());
   }
 
   window.ItemsLogic = {

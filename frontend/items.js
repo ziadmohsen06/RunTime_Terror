@@ -243,6 +243,7 @@
       category: el.filterCategory.value,
       season: el.filterSeason.value,
       color: el.filterColor.value.trim(),
+      fabric: el.filterFabric.value.trim(),
       status: state.status,
       search: el.search.value.trim(),
     };
@@ -294,9 +295,11 @@
     const params = new URLSearchParams();
     const category = el.filterCategory.value;
     const color = el.filterColor.value.trim();
+    const fabric = el.filterFabric.value.trim();
     const season = el.filterSeason.value;
     if (category) params.set('category', category);
     if (color) params.set('color', color);
+    if (fabric) params.set('fabric', fabric);
     if (season) params.set('season', season);
 
     try {
@@ -318,6 +321,7 @@
 
   el.filterCategory = byId('filterCategory');
   el.filterColor = byId('filterColor');
+  el.filterFabric = byId('filterFabric');
   el.filterSeason = byId('filterSeason');
 
   // ---------- Add form ----------
@@ -635,11 +639,17 @@
     clearTimeout(colorTimer);
     colorTimer = setTimeout(applyServerFilters, 300);
   });
+  // Fabric is typed like color, and shares its pause.
+  el.filterFabric.addEventListener('input', () => {
+    clearTimeout(colorTimer);
+    colorTimer = setTimeout(applyServerFilters, 300);
+  });
   // Clears every filter, the status chip and the name search, and reloads.
   function clearAllFilters() {
     clearTimeout(colorTimer);
     el.filterCategory.value = '';
     el.filterColor.value = '';
+    el.filterFabric.value = '';
     el.filterSeason.value = '';
     el.search.value = '';
     state.status = '';

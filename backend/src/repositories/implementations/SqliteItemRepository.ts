@@ -88,6 +88,12 @@ export class SqliteItemRepository implements IItemRepository {
       values.push('%' + escapeLike(filter.color) + '%');
     }
 
+    if (filter.fabric) {
+      // Like color: contains, ignoring letter case, with the text taken literally.
+      conditions.push("fabric LIKE ? ESCAPE '\\'");
+      values.push('%' + escapeLike(filter.fabric) + '%');
+    }
+
     if (filter.season) {
       // A season filter also finds items worn all year ("All Season").
       conditions.push("(season = ? COLLATE NOCASE OR season = 'All Season' COLLATE NOCASE)");

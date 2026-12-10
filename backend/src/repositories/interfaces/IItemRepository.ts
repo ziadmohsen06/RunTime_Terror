@@ -4,6 +4,7 @@ import { ItemStatus } from '../../domain/enums/ItemStatus';//added
 export interface ItemFilter {
   category?: string;
   color?: string;
+  fabric?: string;
   season?: string;
   status?: ItemStatus;
 

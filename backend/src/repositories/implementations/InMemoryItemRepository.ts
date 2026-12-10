@@ -30,6 +30,7 @@ export class InMemoryItemRepository implements IItemRepository {
         (!filter.category || sameText(i.category, filter.category)) &&
         // Contains, ignoring letter case, like the SQLite LIKE filter ("Blue" finds "Light blue").
         (!filter.color || i.color.toLowerCase().includes(filter.color.toLowerCase())) &&
+        (!filter.fabric || i.fabric.toLowerCase().includes(filter.fabric.toLowerCase())) &&
         // A season filter also finds items worn all year ("All Season").
         (!filter.season || sameText(i.season, filter.season) || sameText(i.season, 'All Season')) &&
         (!filter.status || i.status === filter.status)
