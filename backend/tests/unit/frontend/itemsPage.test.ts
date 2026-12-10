@@ -449,6 +449,26 @@ describe('closet page behaviour', () => {
     expect(js).toMatch(/el\.filterColor\.addEventListener\('input', \(\) => \{\s*clearTimeout\(colorTimer\);\s*colorTimer = setTimeout\(applyServerFilters, 300\);/);
   });
 
+  // US-closet filter by fabric: a text box like Color, not a drop-down; it filters as you type.
+  it('has a Fabric text box between Color and Season, not a drop-down', () => {
+    expect(html).toMatch(/<label for="filterFabric">Fabric<\/label>\s*<input id="filterFabric" placeholder="e\.g\. Cotton"[^>]*>/);
+    expect(html).not.toMatch(/<select id="filterFabric"/);
+    expect(html.indexOf('id="filterColor"')).toBeLessThan(html.indexOf('id="filterFabric"'));
+    expect(html.indexOf('id="filterFabric"')).toBeLessThan(html.indexOf('id="filterSeason"'));
+  });
+
+  it('filters by fabric as you type, after the same 300ms pause, through the server', () => {
+    expect(js).toContain("el.filterFabric = byId('filterFabric');");
+    expect(js).toMatch(/el\.filterFabric\.addEventListener\('input', \(\) => \{\s*clearTimeout\(colorTimer\);\s*colorTimer = setTimeout\(applyServerFilters, 300\);\s*\}\);/);
+    expect(js).toMatch(/const fabric = el\.filterFabric\.value\.trim\(\);/);
+    expect(js).toMatch(/if \(fabric\) params\.set\('fabric', fabric\);/);
+    expect(js).toMatch(/fabric: el\.filterFabric\.value\.trim\(\),/);
+  });
+
+  it('clears the fabric text with the other filters', () => {
+    expect(fn('function clearAllFilters()')).toContain("el.filterFabric.value = '';");
+  });
+
   it('ignores a list that arrives after a newer load started', () => {
     const load = fn('async function loadItems()');
     expect(load).toMatch(/const load = \+\+loadCounter;/);
@@ -525,6 +545,9 @@ describe('closet list helpers', () => {
     expect(L.matchesFilters(item, { category: 'Shoes' })).toBe(false);
     expect(L.matchesFilters(item, { season: 'Winter' })).toBe(false);
     expect(L.matchesFilters(item, { color: 'red' })).toBe(false);
+    expect(L.matchesFilters({ ...item, fabric: 'Organic cotton' }, { fabric: ' COTTON ' })).toBe(true);
+    expect(L.matchesFilters({ ...item, fabric: 'wool' }, { fabric: 'cotton' })).toBe(false);
+    expect(L.matchesFilters({ ...item, fabric: undefined }, { fabric: 'cotton' })).toBe(false);
     expect(L.matchesFilters(item, { status: 'dirty' })).toBe(false);
     expect(L.matchesFilters(item, { search: 'jeans' })).toBe(false);
     expect(L.matchesFilters({ ...item, status: 'washing' }, { status: 'in_laundry' })).toBe(true);
@@ -538,8 +561,8 @@ describe('closet list helpers', () => {
   });
 
   it('knows when any filter or search is in use', () => {
-    expect(L.filtersActive({ category: '', season: '', color: '  ', status: '', search: ' ' })).toBe(false);
-    for (const f of [{ category: 'Tops' }, { season: 'Winter' }, { color: 'red' }, { status: 'dirty' }, { search: 'x' }]) {
+    expect(L.filtersActive({ category: '', season: '', color: '  ', fabric: ' ', status: '', search: ' ' })).toBe(false);
+    for (const f of [{ category: 'Tops' }, { season: 'Winter' }, { color: 'red' }, { fabric: 'wool' }, { status: 'dirty' }, { search: 'x' }]) {
       expect(L.filtersActive(f)).toBe(true);
     }
   });
