@@ -10,6 +10,7 @@
   <script src="shell.js"></script>
   <script src="profile-logic.js"></script>
   <script src="profile.js"></script>
+  <script src="outfits-logic.js"></script>
   <script src="outfits.js" defer></script>
 
   <style>
@@ -66,6 +67,14 @@
     .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 4px; }
     .save-row .summary { color: var(--muted); font-size: 14px; }
     .card .save-row #formMessage { margin: 0; }
+    /* Items that pull the weakest score down: the same amber as the "Weakest" badge and the score bar. */
+    .weak-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; padding: 8px 12px; border: 1.5px solid var(--status-dirty-fg); border-radius: 8px; background: var(--status-dirty-bg); color: var(--status-dirty-fg); }
+    .weak-note[hidden] { display: none; }
+    .weak-note p { margin: 0; flex: 1 1 220px; font-size: 14px; font-weight: 600; }
+    .item-choice.is-weak { border-color: var(--status-dirty-fg); background: var(--status-dirty-bg); box-shadow: 0 0 0 1px var(--status-dirty-fg); }
+    .item-choice.is-weak:has(input:checked) { border-color: var(--status-dirty-fg); background: var(--status-dirty-bg); }
+    .item-choice .weak-reason { display: flex; align-items: flex-start; gap: 6px; margin-top: 4px; font-size: 12px; font-weight: 600; color: var(--status-dirty-fg); }
+    .weak-icon { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--status-dirty-fg); color: var(--status-dirty-bg); font-size: 10px; font-weight: 800; line-height: 14px; text-align: center; }
     #sec-build.flash { animation: flash 900ms ease-out; }
     @keyframes flash { from { background: var(--accent-soft-bg); } to { background: var(--surface); } }
     @media (prefers-reduced-motion: reduce) { #sec-build.flash { animation: none; } }
@@ -163,6 +172,10 @@
         </div>
 
         <p class="muted form-note">Only clean items can go into an outfit. Dirty or ironing items are left out here.</p>
+        <div id="weakNote" class="weak-note" hidden>
+          <p id="weakNoteText" role="status"></p>
+          <button type="button" class="btn btn-secondary" id="weakDismiss">Dismiss</button>
+        </div>
         <div id="itemChoices" aria-busy="true"></div>
 
         <div class="save-row">
