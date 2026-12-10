@@ -141,4 +141,41 @@ describe('MatchingEngine', () => {
     expect(ranked[0].items).toBe(linen);
     expect(ranked[0].breakdown).toEqual([{ rule: 'linen', score: 10 }]);
   });
+
+  // The engine only forwards what a rule says about its weak items; it never looks at a rule's name.
+  it('copies each rule\'s weak items into its breakdown entry, and weakPairs only when given', () => {
+    const pair = [makeItem({ id: 501 }), makeItem({ id: 502 })];
+    const withPairs: MatchingRule = {
+      name: 'anything',
+      score: () => 50,
+      weakItems: () => ({ itemIds: [501, 502], pairs: [[501, 502]] }),
+    };
+    const withoutPairs: MatchingRule = {
+      name: 'other',
+      score: () => 100,
+      weakItems: () => ({ itemIds: [] }),
+    };
+
+    const [ranked] = new MatchingEngine([withPairs, withoutPairs]).rank([pair], context);
+
+    expect(ranked.breakdown).toEqual([
+      { rule: 'anything', score: 50, weakItemIds: [501, 502], weakPairs: [[501, 502]] },
+      { rule: 'other', score: 100, weakItemIds: [] },
+    ]);
+    expect('weakPairs' in ranked.breakdown[1]).toBe(false);
+  });
+
+  it('does not let weak items change the total or the order', () => {
+    const a = [makeItem({ id: 511 })];
+    const b = [makeItem({ id: 512 })];
+    const rule: MatchingRule = {
+      name: 'x',
+      score: (items) => (items === a ? 10 : 20),
+      weakItems: () => ({ itemIds: [511, 512] }),
+    };
+
+    const ranked = new MatchingEngine([rule]).rank([a, b], context);
+
+    expect(ranked.map((outfit) => outfit.totalScore)).toEqual([20, 10]);
+  });
 });
