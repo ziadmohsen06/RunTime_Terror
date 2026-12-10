@@ -146,7 +146,7 @@
   const cap = (text) => String(text).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 
   function placeholderNode(item) {
-    return ItemPhoto.tile(item.category, 'item-photo item-photo-placeholder');
+    return ItemPhoto.tile(item.category, 'item-photo item-photo-placeholder', item.name);
   }
 
   function createItemCard(cell) {

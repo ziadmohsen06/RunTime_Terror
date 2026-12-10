@@ -420,7 +420,7 @@ describe('Pick items layout (page wiring)', () => {
   });
 
   it('uses the History icon tile for items with no photo or a broken one', () => {
-    expect(js).toMatch(/ItemPhoto\.tile\(item\.category, className \+ ' wear-icon-tile'\)/);
+    expect(js).toMatch(/ItemPhoto\.tile\(item\.category, className \+ ' wear-icon-tile', item\.name\)/);
     expect(js).toMatch(/photoNode\(item, 'wear-pick-photo'\)/);
     expect(js).toMatch(/photoNode\(item, 'wear-thumb-photo'\)/);
   });

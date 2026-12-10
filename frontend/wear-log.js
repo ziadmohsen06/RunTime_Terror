@@ -171,7 +171,7 @@
 
   // The item's photo, or the Closet's icon tile when there is none or it is broken.
   function photoNode(item, className) {
-    const tile = () => ItemPhoto.tile(item.category, className + ' wear-icon-tile');
+    const tile = () => ItemPhoto.tile(item.category, className + ' wear-icon-tile', item.name);
     if (brokenPhotos.has(item.photoUrl)) return tile();
     const photo = ItemPhoto.image({
       url: item.photoUrl,
