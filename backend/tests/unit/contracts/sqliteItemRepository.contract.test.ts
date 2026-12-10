@@ -205,6 +205,43 @@ const makers: [string, () => Made][] = [
   ['InMemoryItemRepository', () => ({ repo: new InMemoryItemRepository(), close: () => undefined })],
 ];
 
+// The fabric filter works like the color filter: contains, ignoring letter case, text taken literally.
+describe.each(makers)('%s fabric filter', (_name, make) => {
+  const base = { userId: 1, category: 'Tops', season: 'Summer', color: 'white' };
+  let repo: any;
+  let close: () => void;
+
+  beforeEach(async () => {
+    ({ repo, close } = make());
+    await repo.create({ ...base, name: 'Tee', fabric: 'Organic cotton' });
+    await repo.create({ ...base, name: 'Suit', fabric: 'wool' });
+    await repo.create({ ...base, name: 'Blend', fabric: '50% poly_blend' });
+    await repo.create({ ...base, name: 'Slash', fabric: 'silk' + BACKSLASH + 'satin' });
+    await repo.create({ ...base, userId: 2, name: 'Other', fabric: 'cotton' });
+  });
+  afterEach(() => close());
+
+  const names = async (fabric: string) => (await repo.findAll(1, { fabric })).map((i: any) => i.name).sort();
+
+  it('finds a fabric that contains the text, ignoring letter case, for this user only', async () => {
+    expect(await names('COTTON')).toEqual(['Tee']);
+    expect(await names('ool')).toEqual(['Suit']);
+    expect(await names('o')).toEqual(['Blend', 'Suit', 'Tee']);
+  });
+
+  it('treats %, _ and the backslash as ordinary characters', async () => {
+    expect(await names('%')).toEqual(['Blend']);
+    expect(await names('y_b')).toEqual(['Blend']);
+    expect(await names('y b')).toEqual([]);
+    expect(await names(BACKSLASH)).toEqual(['Slash']);
+  });
+
+  it('works together with the other filters', async () => {
+    expect(await repo.findAll(1, { fabric: 'o', category: 'Shoes' })).toEqual([]);
+    expect((await repo.findAll(1, { fabric: 'wool', color: 'WHITE' })).map((i: any) => i.name)).toEqual(['Suit']);
+  });
+});
+
 describe.each(makers)('%s color filter', (_name, make) => {
   const base = { userId: 1, category: 'Tops', season: 'Summer', fabric: 'cotton' };
   let repo: any;

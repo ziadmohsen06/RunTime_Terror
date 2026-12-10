@@ -48,7 +48,7 @@ Each page starts with its title and goes straight to the content: there is no in
 | Page | Module | What it does |
 | --- | --- | --- |
 | `login.html` | Accounts | Log in, create an account, log out. Sends you back to the page you asked for. |
-| `items.html` | Closet items | Add items, filter by category, color, season and status. |
+| `items.html` | Closet items | Add items, filter by category, color, fabric (a text box), season and status. |
 | `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. When it is empty, a panel explains why, links to Laundry and shows the heat guide. |
@@ -86,6 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
+`cd backend && npm test` runs 69 suites and 1,304 tests (unit, contract, page logic and API end to
 `cd backend && npm test` runs 69 suites and 1,317 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
@@ -195,7 +196,7 @@ Stores closet items. Every item has one status: `clean`, `dirty`, `in_laundry`,
 | Method and path | Request | Response |
 | --- | --- | --- |
 | `POST /items` | `{ name, category, color, season, fabric }` | 201 and the item |
-| `GET /items?category=&color=&season=&status=` | optional filters | 200 and the caller's items |
+| `GET /items?category=&color=&fabric=&season=&status=` | optional filters; `color` and `fabric` match any part of the text, ignoring letter case | 200 and the caller's items |
 | `GET /items/:id` | — | 200 and the item; 404 if missing or not the caller's |
 | `PATCH /items/:id` | any of `{ name, category, color, season, fabric, photoUrl }` (empty `photoUrl` removes the photo) | 200 and the item; 400 for a blank field, an empty body or a `status`; 404 if missing or not the caller's; **409 if `color` or `fabric` change while the item is in the laundry or ironing** |
 | `DELETE /items/:id` | — | 200 and `{ id }`; 404 if missing or not the caller's. The item is first removed from its laundry load, outfits and wear logs (a load, outfit or log left with no items is deleted) |

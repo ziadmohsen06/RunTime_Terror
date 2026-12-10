@@ -25,6 +25,20 @@ describe('Items API (E2E)', () => {
     expect(list.body).toHaveLength(1);
   });
 
+  it('filters items by fabric: contains, ignoring letter case, and with the other filters', async () => {
+    const api = await authedAgent(createApp());
+    await api.post('/items').send({ name: 'Tee', category: 'Tops', color: 'White', season: 'Summer', fabric: 'Organic cotton' });
+    await api.post('/items').send({ name: 'Coat', category: 'Jackets', color: 'Black', season: 'Winter', fabric: 'wool' });
+
+    const found = await api.get('/items').query({ fabric: 'COTTON' });
+    expect(found.status).toBe(200);
+    expect(found.body.map((i: { name: string }) => i.name)).toEqual(['Tee']);
+
+    const none = await api.get('/items').query({ fabric: 'cotton', category: 'Jackets' });
+    expect(none.body).toEqual([]);
+    expect((await api.get('/items').query({ fabric: '' })).body).toHaveLength(2);
+  });
+
   it('includes All Season items when filtering by one season', async () => {
     const api = await authedAgent(createApp());
     await api.post('/items').send({ name: 'Coat', category: 'Jackets', color: 'Black', season: 'Winter', fabric: 'wool' });

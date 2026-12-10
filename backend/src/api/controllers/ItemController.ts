@@ -13,7 +13,7 @@ export class ItemController {
 
   list = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { category, color, season, status } = req.query as Record<
+      const { category, color, fabric, season, status } = req.query as Record<
         string,
         string | undefined
       >;
@@ -21,6 +21,7 @@ export class ItemController {
       const items = await this.service.listItems(this.userId(req), {
         category,
         color,
+        fabric,
         season,
         ...(status && Object.values(ItemStatus).includes(status as ItemStatus)
           ? { status: status as ItemStatus }
