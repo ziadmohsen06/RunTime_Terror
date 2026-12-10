@@ -14,7 +14,7 @@ backend/
     config/         env and database config
     app.ts          composition root: wires repository -> service -> controller per module
   tests/            unit/ and e2e/
-frontend/           static pages served by the backend (items test page, outfit pages); full UI is M3
+frontend/           the web app (plain HTML, CSS and JS) served by the backend, one page per module
 docs/               M1 document, diagrams, user stories
 ```
 
@@ -49,7 +49,7 @@ Each page starts with its title and goes straight to the content: there is no in
 | --- | --- | --- |
 | `login.html` | Accounts | Log in, create an account, log out. Sends you back to the page you asked for. |
 | `items.html` | Closet items | Add items, filter by category, color, fabric (a text box), season and status. |
-| `outfit-builder.html`, `outfit-suggestions.html` | Outfits | Save outfits, get ranked suggestions for an occasion and season. |
+| `outfits.html` | Outfits | Three tabs: ranked Suggestions for an occasion and season, Build your own, and Saved outfits. `outfit-builder.html` and `outfit-suggestions.html` only forward old links here. |
 | `laundry.html` | Laundry | Mark items dirty, build loads, follow a load until it is done. |
 | `ironing.html` | Ironing | The ironing queue with temperature and care notes. When it is empty, a panel explains why, links to Laundry and shows the heat guide. |
 | `wear-log.html` | Wear log | Pick what you wore from photos (or a saved outfit), see most/least worn and a weekly summary. History shows one block per day with a photo (or category icon) of every item worn. |
@@ -86,9 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
-`cd backend && npm test` runs 71 suites and 1,338 tests (unit, contract, page logic and API end to
-`cd backend && npm test` runs 69 suites and 1,304 tests (unit, contract, page logic and API end to
-`cd backend && npm test` runs 69 suites and 1,317 tests (unit, contract, page logic and API end to
+`cd backend && npm test` runs 72 suites and 1,412 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
 branches. Each module has a table that maps every user story to its tests:
 `docs/traceability-items.md`, `-outfits.md`, `-laundry.md`, `-ironing-accounts.md`,
@@ -380,8 +378,9 @@ Only items with status `clean` can be used: every other status (`dirty`, `in_lau
 
 ### Pages
 
-With `npm run dev` running, open `/outfit-builder.html` to pick items and save an
-outfit, and `/outfit-suggestions.html` to choose an occasion and season.
+With the server running, open `/outfits.html`. **Suggestions** ranks outfits for an occasion and season,
+**Build your own** saves an outfit you pick, and **Saved** lists them. The older
+`/outfit-builder.html` and `/outfit-suggestions.html` forward to it.
 
 ### API
 
@@ -483,8 +482,6 @@ Write a class that implements `MatchingRule`, then add it to `createDefaultRules
 - **LSP:** in-memory and SQLite repositories pass the same contract tests.
 - **ISP/DIP:** `OutfitService` depends on `IItemReader` and `IOutfitRepository`, not on
   concrete classes.
-
-## Adding your module (copy the Items example)
 
 ## Wear Log module
 
@@ -600,3 +597,13 @@ declarative code is used for lookups and data shaping (fabric and matching table
 - Passwords are hashed and requests use a signed token; there is no password reset or token refresh.
   Changing the password does not sign out other sessions: their tokens work until they expire (1 hour).
 - Only `PATCH /auth/me` limits password guesses; `POST /auth/login` has no limit.
+
+## Credits and licences
+
+- **Fonts:** Space Grotesk and Inter, loaded from Google Fonts (SIL Open Font License).
+- **Icons:** the sidebar and placeholder icons are simple line icons. Several (for example the T-shirt
+  outline in `frontend/item-photo.js`) follow shapes from the open-source [Lucide](https://lucide.dev)
+  icon set (ISC licence); the hoodie and belt icons were drawn for this project.
+- **Libraries:** Express, better-sqlite3, bcryptjs, jsonwebtoken, dotenv; Jest, Supertest, ts-jest and
+  TypeScript for development. Each keeps its own licence (see `backend/package-lock.json`).
+- All other code, tests and documents were written by the team for this course project.
