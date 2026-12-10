@@ -7,6 +7,7 @@
   --surface: #ffffff;
   /* A small box that sits inside a card: one step off --surface so it reads as raised. */
   --surface-raised: #f1f4f0;
+  --surface-raised-hover: #e6ece6;
   --text: #1b2322;
   --muted: #6b7570;
   --border: #dfe3df;
@@ -38,6 +39,7 @@
   --bg: #14171a;
   --surface: #1b1f23;
   --surface-raised: #242a2f;
+  --surface-raised-hover: #2e373d;
   --text: #e7eae8;
   --muted: #8b9490;
   --border: #2a2f33;
@@ -455,6 +457,7 @@ html.profile-open { overflow: hidden; }
 .card.is-selected { border-color: var(--accent); }
 /* A card inside a card (item tiles, load cards, suggestions) takes the raised shade. */
 .card .card { background: var(--surface-raised); }
+.card .card:not(.is-selected):hover { background: var(--surface-raised-hover); border-color: var(--accent); }
 /* Section cards that hold forms and lists should not jump around under the cursor. */
 .card.static:hover { transform: none; box-shadow: none; }
 

@@ -25,4 +25,12 @@ describe('raised shade for boxes inside cards', () => {
     expect(read('wear-log.css')).toMatch(/\.wear-stat\s*\{[^}]*background:\s*var\(--surface-raised\)/);
     expect(read('outfits.html')).toMatch(/\.item-choice\s*\{[^}]*background:\s*var\(--surface-raised\)/);
   });
+
+  it('has a hover shade in both themes, used by every raised box', () => {
+    for (const block of [light, dark]) expect(block).toMatch(/--surface-raised-hover:\s*#[0-9a-f]{6}/i);
+    expect(theme).toMatch(/\.card \.card:not\(\.is-selected\):hover\s*\{[^}]*--surface-raised-hover/);
+    expect(read('laundry.css')).toMatch(/#cleanItems \.list-row:hover\s*\{[^}]*--surface-raised-hover/);
+    expect(read('wear-log.css')).toMatch(/\.wear-stat:hover\s*\{[^}]*--surface-raised-hover/);
+    expect(read('outfits.html')).toMatch(/\.item-choice:hover\s*\{[^}]*--surface-raised-hover/);
+  });
 });

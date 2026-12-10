@@ -107,7 +107,7 @@
   transition: border-color 140ms ease-out, background-color 140ms ease-out;
 }
 #cleanItems .list-row:last-child { border-bottom: 1.5px solid var(--border); }
-#cleanItems .list-row:hover { border-color: var(--accent); background: var(--nav-hover); }
+#cleanItems .list-row:hover { border-color: var(--accent); background: var(--surface-raised-hover); box-shadow: var(--shadow); }
 #cleanItems .list-row .btn { padding: 6px 12px; font-size: 13px; white-space: nowrap; }
 
 /* Section 2: the selected item is clearly filled, not just outlined. */
