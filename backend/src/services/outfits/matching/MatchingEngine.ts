@@ -4,6 +4,10 @@ import { MatchContext, MatchingRule } from './MatchingRule';
 export interface RuleScore {
   rule: string;
   score: number;
+  // The items that pulled this rule's score down (and, for pair rules, the failing pairs),
+  // forwarded from the rule as it returned them.
+  weakItemIds: number[];
+  weakPairs?: [number, number][];
 }
 
 export interface RankedOutfit {
@@ -47,10 +51,15 @@ export class MatchingEngine {
   }
 
   private evaluate(items: Item[], context: MatchContext): RankedOutfit {
-    const breakdown = this.rules.map((rule) => ({
-      rule: rule.name,
-      score: rule.score(items, context),
-    }));
+    const breakdown = this.rules.map((rule): RuleScore => {
+      const { itemIds, pairs } = rule.weakItems(items, context);
+      return {
+        rule: rule.name,
+        score: rule.score(items, context),
+        weakItemIds: itemIds,
+        ...(pairs ? { weakPairs: pairs } : {}),
+      };
+    });
     const totalScore = breakdown.reduce((total, { score }) => total + score, 0);
     return { items, totalScore, breakdown };
   }

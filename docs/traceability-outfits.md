@@ -11,6 +11,9 @@ Short names used below:
 - **E2E** = `tests/e2e/outfits.e2e.test.ts`
 - **E2E-ERR** = `tests/e2e/outfits.errors.e2e.test.ts` (added in M3)
 - **PAGES** = `tests/unit/frontend/pages.test.ts`
+- **WEAK** = `tests/unit/outfits/weakItems.test.ts` (added with the weak-item highlight)
+- **WEAK-ENGINE** = `tests/unit/outfits/MatchingEngine.test.ts`
+- **WEAK-PAGE** = `tests/unit/frontend/outfitsPage.test.ts`
 
 ## Stories
 
@@ -39,6 +42,10 @@ Short names used below:
 | US-O2 | SVC | ranks the outfit that fits best first |
 | US-O2 | SVC | reports the score of each rule |
 | US-O2 | PAGES | `outfit-suggestions.html` loads the auth client / calls the API through `authFetch` |
+| US-O2 | WEAK | `SeasonRule.weakItems`, `OccasionRule.weakItems` and `ColorRule.weakItems`: name the items that do not fit, are empty at 100, one clashing pair, an item clashing with two others, an empty outfit |
+| US-O2 | WEAK-ENGINE | copies each rule's weak items into its breakdown entry, and weakPairs only when given; does not let weak items change the total or the order |
+| US-O2 | E2E | names the exact item that pulls a 75% Season score down |
+| US-O2 | WEAK-PAGE | `OutfitsLogic` weakParts (ties), summaryLine, reasonFor, highlightsFor, onlyInPicker, afterEvent (when a highlight clears); the note has role="status" and Dismiss; marked items use aria-describedby, an icon and text; amber tokens, no hex, no animation |
 | US-O3 | SVC | shows the current status of an item that went to the wash after saving |
 | US-O4 | SVC | shows only the caller's outfits |
 | US-O4 | SVC | rejects an item owned by someone else |

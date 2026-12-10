@@ -230,6 +230,7 @@ describe('OutfitService', () => {
       const preferRed: MatchingRule = {
         name: 'red',
         score: (candidate) => (candidate.some((item) => item.color === 'red') ? 1000 : 0),
+        weakItems: () => ({ itemIds: [] }),
       };
       suggester = new SuggestionService(items, new MatchingEngine([...createDefaultRules(), preferRed]));
       await add('shirt', 'white');

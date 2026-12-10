@@ -86,6 +86,7 @@ Deploying it online is described in `docs/deployment.md`.
 
 ### Testing
 
+`cd backend && npm test` runs 71 suites and 1,338 tests (unit, contract, page logic and API end to
 `cd backend && npm test` runs 69 suites and 1,304 tests (unit, contract, page logic and API end to
 `cd backend && npm test` runs 69 suites and 1,317 tests (unit, contract, page logic and API end to
 end with supertest). `npm run test:coverage` reports about 97% of statements and 92% of
@@ -388,7 +389,7 @@ outfit, and `/outfit-suggestions.html` to choose an occasion and season.
 | --- | --- | --- |
 | `POST /outfits` | `{ "name": "Friday", "itemIds": [1, 2], "occasion": "work", "season": "winter" }` (`occasion`, `season` optional) | 201 and the outfit with its items; 400 for an unknown occasion or season |
 | `GET /outfits` | — | 200 and the caller's outfits, newest first, with each item's current status |
-| `GET /outfits/suggestions?occasion=work&season=winter&limit=5` | `limit` is optional, 1 to 20, default 5 | 200 and ranked `{ items, totalScore, breakdown }` |
+| `GET /outfits/suggestions?occasion=work&season=winter&limit=5` | `limit` is optional, 1 to 20, default 5 | 200 and ranked `{ items, totalScore, breakdown }`; each `breakdown` entry is `{ rule, score, weakItemIds, weakPairs? }` |
 
 Building fails with 400 if an item is not clean, 403 if it belongs to someone else, and
 404 if it does not exist.
@@ -451,6 +452,17 @@ in an outfit you build yourself but is never suggested.
    - **Color:** the share of item pairs that match.
 5. Rank by total, then by the more complete outfit, then by item id so the order never changes.
 6. Drop any outfit that is only part of a better one, then return the top `limit`.
+
+**Which items weakened a score.** Every rule also answers `weakItems(items, context)` with the same test it
+scores with, so the two cannot disagree, and the engine copies the answer into that rule's `breakdown` entry
+without looking at the rule's name. `weakItemIds` lists the items that pulled the score down (empty at 100):
+items that do not fit the season, items whose category does not fit the occasion, and for color every item in a
+failing pair. `weakPairs` (`[[id, id], ...]`) is present only for rules that judge pairs, which today is color.
+The fields are additive; scores and ranking are unchanged. On the Outfits page, "Change items" on a card with a
+"Weakest" badge marks those items in "Build your own" (amber outline, icon and a short reason such as "Season:
+Winter piece" or "Color: clashes with Jeans"), with a one-line note and a Dismiss button. It clears on Dismiss,
+unticking the item, "Change items" on another card, saving, or changing occasion or season. Page rules:
+`frontend/outfits-logic.js`.
 
 ### Adding a rule (NFR2)
 

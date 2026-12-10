@@ -109,6 +109,31 @@ describe('Outfits API (E2E)', () => {
     expect(response.body[0].totalScore).toBeGreaterThan(response.body[1].totalScore);
   });
 
+  // A weak score says which items caused it, so the page can point at them.
+  it('names the exact item that pulls a 75% Season score down', async () => {
+    await addItem('Sweaters', 'Black', 'Winter');
+    await addItem('Trousers', 'Navy', 'Winter');
+    await addItem('Sneakers', 'White', 'Winter');
+    const summerCoat = await addItem('Coats', 'Black', 'Summer');
+
+    const response = await api
+      .get('/outfits/suggestions')
+      .query({ occasion: 'casual', season: 'winter' });
+
+    expect(response.status).toBe(200);
+    type Part = { rule: string; score: number; weakItemIds: number[]; weakPairs?: number[][] };
+    const outfit = response.body.find((candidate: { items: { id: number }[] }) =>
+      candidate.items.length === 4
+    );
+    const season = outfit.breakdown.find((part: Part) => part.rule === 'season') as Part;
+    expect(season.score).toBe(75);
+    expect(season.weakItemIds).toEqual([summerCoat]);
+    expect(season.weakPairs).toBeUndefined();
+    const color = outfit.breakdown.find((part: Part) => part.rule === 'color') as Part;
+    expect(Array.isArray(color.weakItemIds)).toBe(true);
+    expect(Array.isArray(color.weakPairs)).toBe(true);
+  });
+
   it('honors the limit query', async () => {
     await addItem('Shirts', 'White');
     await addItem('Sweaters', 'Black');

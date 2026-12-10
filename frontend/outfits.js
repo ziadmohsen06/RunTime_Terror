@@ -41,6 +41,9 @@ const pickSummary = document.getElementById('pickSummary');
 const formMessage = document.getElementById('formMessage');
 const savedOutfits = document.getElementById('savedOutfits');
 const buildSection = document.getElementById('sec-build');
+const weakNote = document.getElementById('weakNote');
+const weakNoteText = document.getElementById('weakNoteText');
+const weakDismiss = document.getElementById('weakDismiss');
 
 let occasion = 'casual';
 let season = 'summer';
@@ -135,6 +138,47 @@ function refreshSaveButtons() {
   }
 }
 
+// ---------- Weak-item highlight ----------
+// After "Change items" on a card with a weakest part, the items that pulled that score down are
+// marked in the picker with an amber outline, an icon and a short reason. The words come from
+// outfits-logic.js; this only draws them. Nothing is re-scored while the items change.
+
+let highlights = [];
+let weakSummary = '';
+
+function pickerIds() {
+  return [...itemChoices.querySelectorAll('input[type="checkbox"]')].map((box) => Number(box.value));
+}
+
+function renderHighlights() {
+  for (const label of itemChoices.querySelectorAll('.item-choice.is-weak')) {
+    label.classList.remove('is-weak');
+    label.querySelector('.weak-reason')?.remove();
+    label.querySelector('input').removeAttribute('aria-describedby');
+  }
+  for (const highlight of highlights) {
+    const box = itemChoices.querySelector(`input[type="checkbox"][value="${highlight.itemId}"]`);
+    if (!box) continue;
+    const label = box.closest('label');
+    const reason = document.createElement('span');
+    reason.className = 'weak-reason';
+    reason.id = `weak-reason-${highlight.itemId}`;
+    const icon = textElement('span', '!', 'weak-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    reason.append(icon, textElement('span', highlight.reasons.join('. ')));
+    label.classList.add('is-weak');
+    label.querySelector('.grow').append(reason);
+    box.setAttribute('aria-describedby', reason.id);
+  }
+  weakNoteText.textContent = highlights.length ? weakSummary : '';
+  weakNote.hidden = highlights.length === 0;
+}
+
+function clearHighlights(event) {
+  highlights = OutfitsLogic.afterEvent(highlights, event);
+  renderHighlights();
+}
+
 // ---------- Suggestions ----------
 
 function updateActiveChips() {
@@ -226,6 +270,15 @@ function changeItems(outfit) {
   if (!nameInput.value.trim()) nameInput.value = `${capitalize(occasion)} ${season} look`;
   showMessage(formMessage, '');
   updateSaveButton();
+
+  highlights = OutfitsLogic.afterEvent(highlights, { type: 'change-items' });
+  const weakParts = OutfitsLogic.weakParts(outfit.breakdown);
+  if (weakParts.length) {
+    const marked = OutfitsLogic.highlightsFor(outfit.breakdown, outfit.items, { occasion, season });
+    highlights = OutfitsLogic.onlyInPicker(marked, pickerIds());
+    weakSummary = OutfitsLogic.summaryLine(weakParts);
+  }
+  renderHighlights();
   markJump('sec-build');
 
   buildSection.classList.remove('flash');
@@ -315,6 +368,7 @@ occasionChips.addEventListener('click', (event) => {
   const chip = event.target.closest('[data-occasion]');
   if (!chip) return;
   occasion = chip.dataset.occasion;
+  clearHighlights({ type: 'occasion-change' });
   updateActiveChips();
   loadSuggestions();
 });
@@ -323,6 +377,7 @@ seasonChips.addEventListener('click', (event) => {
   const chip = event.target.closest('[data-season]');
   if (!chip) return;
   season = chip.dataset.season;
+  clearHighlights({ type: 'season-change' });
   updateActiveChips();
   loadSuggestions();
 });
@@ -412,6 +467,7 @@ async function loadItems() {
       itemChoices.append(emptyState('No clean items yet', 'Add some in My Closet, or finish a laundry load.'));
     }
     updateSaveButton();
+    renderHighlights();
   } catch (error) {
     itemChoices.replaceChildren(emptyState('Could not load your items', error.message));
     Shell.toast(error.message, 'error');
@@ -420,7 +476,19 @@ async function loadItems() {
   }
 }
 
-itemChoices.addEventListener('change', updateSaveButton);
+itemChoices.addEventListener('change', (event) => {
+  updateSaveButton();
+  if (event.target.checked === false) {
+    clearHighlights({ type: 'untick', itemId: Number(event.target.value) });
+  }
+});
+
+weakDismiss.addEventListener('click', () => {
+  clearHighlights({ type: 'dismiss' });
+  nameInput.focus({ preventScroll: true });
+});
+occasionSelect.addEventListener('change', () => clearHighlights({ type: 'occasion-change' }));
+seasonSelect.addEventListener('change', () => clearHighlights({ type: 'season-change' }));
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -440,6 +508,7 @@ form.addEventListener('submit', async (event) => {
         }),
       })
     );
+    clearHighlights({ type: 'save' });
     showMessage(formMessage, `Saved "${outfit.name}".`, 'success');
     Shell.toast(`Saved "${outfit.name}".`, 'success');
     form.reset();
