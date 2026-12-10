@@ -103,6 +103,7 @@
   padding: 12px 14px;
   border: 1.5px solid var(--border);
   border-radius: 10px;
+  background: var(--surface-raised);
   transition: border-color 140ms ease-out, background-color 140ms ease-out;
 }
 #cleanItems .list-row:last-child { border-bottom: 1.5px solid var(--border); }
