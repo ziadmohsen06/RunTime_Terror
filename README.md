@@ -93,6 +93,11 @@ branches. Each module has a table that maps every user story to its tests:
 `-wearlog.md` and `-recurring.md`. Pages were also driven in a real browser in light and dark
 mode and at phone width.
 
+Two more kinds of test live outside Jest, described in `docs/testing-ui-and-load.md`:
+**Playwright** (`e2e/`, 21 browser tests that drive every page in a real Chrome) and **k6**
+(`k6/closet-load.js`, a load test with pass/fail thresholds: 20 users, 0% failures, 95th percentile 9 ms
+locally).
+
 ### Design patterns
 
 | Pattern | Where | Why |
